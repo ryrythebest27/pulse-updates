@@ -1,0 +1,49 @@
+"""Create an explicit source snapshot. Never traverse config, .work, phone upstream or publisher keys."""
+import hashlib
+import json
+from pathlib import Path
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+root = Path(__file__).resolve().parents[2]
+version = json.loads((root / 'src/base/resources/fabric.mod.json').read_bytes())['version']
+excluded = {'CasesApp.java', 'HiLoApp.java', 'HiLoState.java', 'BlockCases.java',
+            'PokerClient.java', 'PokerHand.java', 'PokerCards.java', 'WalletTransfers.java', 'PhoneGameChecks.java'}
+entries = {}
+for folder in ('src/base', 'src/main', 'src/test', 'companion/src'):
+    for file in sorted((root / folder).rglob('*')):
+        if file.is_file() and not file.is_symlink() and file.name not in excluded and file.suffix not in ('.class', '.exe', '.jar'):
+            entries[file.relative_to(root).as_posix()] = file.read_bytes()
+for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java',
+             'tools/publisher/build.ps1', 'tools/publisher/make-source.py',
+             'vendor/security-dependencies.json', 'vendor/Gson-LICENSE.txt',
+             'vendor/BreakInfinity-LICENSE.txt', 'vendor/BreakInfinity-0.2.0.pom',
+             'vendor/Atkinson-Hyperlegible-OFL.txt', 'Pulse-UPDATES.md', 'Pulse-5.31-RELEASE.md',
+             'Pulse-5.31-Dungeon-CHECKPOINT.md'):
+    entries[name] = (root / name).read_bytes()
+entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
+Build on Windows with Java 25, Minecraft 26.3 and its Fabric libraries, ECJ, MixinExtras,
+and the dependencies listed in build.ps1. Python 3 is required; -Python can select it.
+Vendor JARs are omitted and must match vendor/security-dependencies.json.
+The Stockfish executable is omitted: extract assets/pulse/engine/stockfish-windows-x86-64.exe
+from the verified release JAR into the same src/main/resources path. Its pinned SHA-256
+is enforced by package_mod.py. The exact corresponding Stockfish 18 source is a separate
+release asset and is included in the complete local pack's LICENSES folder.
+Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or packaging.
+Third-party binaries retain their original licenses and are not independently rewritten.
+The private Ed25519 publisher key is intentionally absent. PublisherTool keygen is only
+for a separate project/test key; replacing the production public key breaks update trust.
+'''
+entries['SOURCE-INVENTORY.json'] = json.dumps({'version': version, 'files': {
+    name: hashlib.sha256(data).hexdigest() for name, data in sorted(entries.items())}}, indent=2).encode()
+out = root / 'dist' / f'Pulse-{version}-source.zip'
+with ZipFile(out, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
+    for name, data in sorted(entries.items()):
+        assert not name.startswith('/') and '..' not in Path(name).parts and '\\' not in name
+        assert not any(s in name.lower() for s in ('private.pk8', 'release-public.der', 'phone.json', '.codex/', '.work/'))
+        info = ZipInfo(name, (2026, 12, 15, 0, 0, 0))
+        info.compress_type, info.external_attr = ZIP_DEFLATED, 0o644 << 16
+        archive.writestr(info, data, compresslevel=9)
+with ZipFile(out) as archive:
+    assert archive.testzip() is None
+print(f'Source snapshot: {len(entries)} explicit files, {out.stat().st_size:,} bytes')
+print('Source SHA256=' + hashlib.sha256(out.read_bytes()).hexdigest())

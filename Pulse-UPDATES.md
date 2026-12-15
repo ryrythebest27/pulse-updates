@@ -1,0 +1,15 @@
+# Pulse signed updates
+
+The updater is available starting with 5.31.0. Its public release and signed manifest must both be hosted before it can deliver an update. Installed 5.30.1 clients need one manual update to gain this feature.
+
+Open the Pulse module customizer and select **Updates**. Automatic updates can be turned off. **Check now** looks for a release; **Download** queues an offered release even when automatic downloads are off. **Cancel update** cancels a queued replacement. Minecraft continues running normally while a download is prepared. Quit Minecraft normally to install it; start the launcher again yourself afterwards.
+
+Only the Pulse JAR is replaced. The previous JAR is moved into `mods/.pulse-update-backups/<unique folder>/`. Worlds, configs, phone progress, other mods and launcher profiles are preserved. There is no CMD installer, scheduled task, startup service or automatic Minecraft relaunch. An isolated Java helper waits for the original process and the shared Pulse lock to release before changing files. A failed final move restores the previous JAR where the filesystem permits it; an error is retained in the staging result file.
+
+The fixed manifest URL is `https://raw.githubusercontent.com/ryrythebest27/pulse-updates/main/pulse-update.json`. Downloads must match an Ed25519 signature, exact size, SHA-256, Pulse mod ID, Minecraft version and increasing semantic version. Release URLs are restricted to this repository; asset redirects are restricted to GitHub's HTTPS asset hosts. The helper has no downloader, Minecraft classes, account access or relaunch code. It receives only local paths, a process ID and a hash of its bounded installation plan. Signed notes and a copy of the signed envelope accompany each release.
+
+The public verification key is in `TrustedReleaseKey.java`. The private publisher key is stored outside this project and OneDrive in the current user's local app-data `PulsePublisher` folder, with Windows access restricted to that user. It is never included in source snapshots, game packages or GitHub. The publisher tool is separate from the client. Preserve a private backup of that key before moving computers; a lost key requires a manual client update to establish another trusted key.
+
+Development validation: 209 assertions passed, including signature and JSON tampering, foreign keys, incompatible releases, unsafe paths, occupied destinations, changed installed files, exact backups, cancellation, downgrade rejection and rollback after an injected filesystem error. Separate JVMs verified that installation waits for two shared runtime locks to release. These fixtures use an ephemeral test key; the production private key is never used by the tests. Native Minecraft integration is recorded separately with each build.
+
+This mechanism updates Pulse code. Third-party mods retain their own installation and licensing requirements. Cloudflare is unnecessary for update downloads and remains paused for the separate live-social service.

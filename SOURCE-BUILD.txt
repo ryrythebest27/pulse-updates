@@ -1,0 +1,12 @@
+Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
+Build on Windows with Java 25, Minecraft 26.3 and its Fabric libraries, ECJ, MixinExtras,
+and the dependencies listed in build.ps1. Python 3 is required; -Python can select it.
+Vendor JARs are omitted and must match vendor/security-dependencies.json.
+The Stockfish executable is omitted: extract assets/pulse/engine/stockfish-windows-x86-64.exe
+from the verified release JAR into the same src/main/resources path. Its pinned SHA-256
+is enforced by package_mod.py. The exact corresponding Stockfish 18 source is a separate
+release asset and is included in the complete local pack's LICENSES folder.
+Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or packaging.
+Third-party binaries retain their original licenses and are not independently rewritten.
+The private Ed25519 publisher key is intentionally absent. PublisherTool keygen is only
+for a separate project/test key; replacing the production public key breaks update trust.
