@@ -26,7 +26,7 @@ public final class WebProcess implements AutoCloseable {
         FileLock held;
         try{held=profileChannel.tryLock();if(held==null)throw new IOException("This phone web profile is already open");}catch(IOException|OverlappingFileLockException problem){profileChannel.close();throw new IOException("This phone web profile is already open",problem);}profileLock=held;
         ProcessBuilder start=new ProcessBuilder(executable.toString(),app,profile.toString(),Integer.toString(lifetime)).directory(executable.getParent().toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
-        Set<String> allowed=Set.of("SYSTEMROOT","WINDIR","TEMP","TMP","LOCALAPPDATA","APPDATA","USERPROFILE","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","PATH","PROGRAMFILES","PROGRAMFILES(X86)","COMMONPROGRAMFILES","COMMONPROGRAMFILES(X86)","COMSPEC","NUMBER_OF_PROCESSORS","PROCESSOR_ARCHITECTURE","SESSIONNAME","OS");
+        Set<String> allowed=Set.of("SYSTEMROOT","SYSTEMDRIVE","WINDIR","TEMP","TMP","LOCALAPPDATA","APPDATA","USERPROFILE","USERNAME","USERDOMAIN","HOMEDRIVE","HOMEPATH","PATH","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMW6432","COMMONPROGRAMFILES","COMMONPROGRAMFILES(X86)","COMMONPROGRAMW6432","PROGRAMDATA","ALLUSERSPROFILE","PUBLIC","COMSPEC","NUMBER_OF_PROCESSORS","PROCESSOR_ARCHITECTURE","SESSIONNAME","OS");
         start.environment().entrySet().removeIf(e->!allowed.contains(e.getKey().toUpperCase(Locale.ROOT)));
         try{process=start.start();}catch(IOException failure){profileLock.release();profileChannel.close();throw failure;}
         reader=new Thread(this::read,"Pulse web frames");reader.setDaemon(true);writer=new Thread(this::write,"Pulse web commands");writer.setDaemon(true);reader.start();writer.start();
@@ -48,7 +48,7 @@ public final class WebProcess implements AutoCloseable {
     public void back(){send(WebProtocol.command("back"));}
     private void read(){
         try(var input=new DataInputStream(new BufferedInputStream(process.getInputStream()))){while(!closed){var frame=WebProtocol.read(input);lastOutput=System.currentTimeMillis();if(frame.image()!=null){image=frame.image();sequence++;}else{state=frame.state();code=frame.code();}}}
-        catch(IOException|RuntimeException problem){if(!closed){state="error";if(!code.equals("runtime-unavailable-or-policy-failed"))code="browser-closed";}}
+        catch(IOException|RuntimeException problem){if(!closed){if(!state.equals("error")&&!state.equals("blocked"))code="browser-closed";state="error";}}
     }
     private void write(){
         try(var output=new DataOutputStream(new BufferedOutputStream(process.getOutputStream()))){long ping=0;while(!closed&&process.isAlive()){

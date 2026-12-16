@@ -103,7 +103,18 @@
     "PhoneMusicDisclosureMixin",
     "PhoneAppsMixin",
     "PhoneAppIconsMixin",
-    "PhoneJsonLimitMixin"
+    "PhoneJsonLimitMixin",
+    "PhoneAppInputMixin",
+    "PhoneTextInputMixin",
+    "PhoneCameraMinecraftAccess",
+    "PhoneCameraOptionsMixin",
+    "PhoneCameraSceneMixin",
+    "PhoneCameraChunkMixin",
+    "PhoneCameraExtractorMixin",
+    "PhoneCameraTerrainMixin",
+    "PhoneCallScreenMixin",
+    "PhoneCallVideoMixin",
+    "PhoneCameraSodiumBudgetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

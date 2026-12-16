@@ -1,0 +1,43 @@
+package ultrafps.pulse.phone;
+import java.awt.geom.Rectangle2D;
+import java.util.*;
+import ultrafps.pulse.phone.call.*;
+import net.minecraft.client.renderer.state.level.ChunkLoadingRenderState;
+public final class CallCameraChecks {
+    private static int checks;
+    private static void check(boolean value,String message){checks++;if(!value)throw new AssertionError(message);}
+    public static void main(String[] args)throws Exception{
+        for(int count=1;count<=6;count++){ArrayList<Integer> people=new ArrayList<>();for(int i=0;i<count;i++)people.add(i-1);for(int pin=-2;pin<count;pin++){
+            var tiles=CallLayout.tiles(people,pin);check(tiles.size()==count,"Every participant remains visible");check(tiles.stream().map(CallLayout.Tile::slot).distinct().count()==count,"No duplicated participant");
+            for(var tile:tiles){check(tile.x()>=0&&tile.y()>=CallLayout.VIDEO_TOP&&tile.x()+tile.width()<=280&&tile.y()+tile.height()<=CallLayout.VIDEO_BOTTOM+.01,"Video stays above controls and inside phone");check(tile.imageHeight()>40,"Video remains legible including six-person pinned layout");for(var other:tiles)if(other!=tile)check(!new Rectangle2D.Double(tile.x(),tile.y(),tile.width(),tile.height()).intersects(other.x(),other.y(),other.width(),other.height()),"Participants never cover each other");}
+            if(people.contains(pin))check(tiles.getFirst().slot()==pin&&tiles.getFirst().width()==264,"Click-selected participant occupies the top hero view");
+        }}
+        CallSpeaker speaker=new CallSpeaker();check(speaker.update(Map.of(1,0f,2,0f),1000)==Integer.MIN_VALUE,"Silence does not show a false speaker");check(speaker.update(Map.of(1,.6f,2,0f),1100)==1,"Existing received level selects speaker");check(speaker.update(Map.of(1,.6f,2,.62f),1116)==1,"Small level changes do not flicker speaker");for(int i=0;i<20;i++)speaker.update(Map.of(1,0f,2,.9f),1200+i*30);check(speaker.update(Map.of(2,.9f),1900)==2,"New dominant participant becomes speaker");for(int i=0;i<40;i++)speaker.update(Map.of(1,Float.NaN,2,0f),2000+i*50);check(speaker.update(Map.of(1,Float.NaN),4100)==Integer.MIN_VALUE,"Silence/removal/NaN clear speaker safely");
+        for(int requested:new int[]{Integer.MIN_VALUE,0,216,288,432,480,640,Integer.MAX_VALUE}){int h=CallVideoPolicy.height(requested),w=CallVideoPolicy.width(h);check(h>=216&&h<=640&&w>0&&w%2==0&&w*h<=640*302,"Resolution and codec width stay bounded");}check(CallVideoPolicy.interval(true,false,0)==66,"Direct call can use 15fps");check(CallVideoPolicy.interval(false,false,0)==83,"Relay capture improves beyond old 120ms throttle");check(CallVideoPolicy.interval(false,true,0)==125,"Group stream has an eight-fps ceiling");check(CallVideoPolicy.interval(true,false,400)==333,"Heavy rendering adapts to a bounded lower frame rate");
+        CameraChunkUpdates updates=new CameraChunkUpdates();var field=CameraChunkUpdates.class.getDeclaredField("chunks");field.setAccessible(true);@SuppressWarnings("unchecked") Map<Long,Boolean> chunks=(Map<Long,Boolean>)field.get(updates);chunks.put(4L,true);chunks.put(5L,false);ChunkLoadingRenderState state=new ChunkLoadingRenderState();var original=state.addedLoadedChunks;original.add(99);updates.apply(state);check(original.contains(99),"Auxiliary application never clears a previously supplied collection");check(state.addedLoadedChunks.contains(4)&&!state.addedLoadedChunks.contains(5)&&state.removedLoadedChunks.contains(5),"Queued chunk deltas retain their final add/remove meaning");state.addedLoadedChunks.clear();check(chunks.isEmpty(),"Applied deltas drain without aliasing the state collections");updates.apply(state);check(state.addedLoadedChunks.isEmpty()&&state.removedLoadedChunks.isEmpty(),"Old deltas are not replayed on a later frame");
+        delayedReadbackLifecycle();fabricExtractionLifecycle();pendingShutdownLifecycle();System.out.println("CALL CAMERA CHECKS="+checks+" PASS");
+    }
+    private static void fabricExtractionLifecycle(){
+        ArrayList<String> sequence=new ArrayList<>();boolean[] ready={false};long before=CameraTerrainAudit.fabricPreparations;
+        net.fabricmc.fabric.impl.client.rendering.LevelRendererExtensions context=delta->{sequence.add("prepare");ready[0]=true;};
+        CameraFabricContext.extract(context,null,()->{check(ready[0],"Fabric context exists before an end-extraction mod callback accesses its state");sequence.add("extract");});check(sequence.equals(java.util.List.of("prepare","extract")),"Auxiliary extraction preserves Fabric's prepare-before-extract ordering");check(CameraTerrainAudit.fabricPreparations==before+1,"One explicit Fabric preparation is recorded per independent extraction");
+        ready[0]=false;CameraFabricContext.extract(context,null,()->check(ready[0],"Each following frame refreshes its Fabric context"));
+        boolean[] ran={false};boolean rejected=false;try{CameraFabricContext.extract(delta->{throw new IllegalStateException("fixture preparation failed");},null,()->ran[0]=true);}catch(IllegalStateException expected){rejected=true;}check(rejected&&!ran[0],"Failed context preparation never enters mod extraction callbacks");
+    }
+    private static void pendingShutdownLifecycle(){
+        CameraReadbackState copies=new CameraReadbackState();long old=copies.begin();check(copies.pending()&&copies.current(old),"A submitted GPU copy owns one active ticket");boolean blocked=false;try{copies.begin();}catch(IllegalStateException expected){blocked=true;}check(blocked,"A second copy cannot reuse a pending buffer");
+        copies.cancelAfterFence();check(!copies.pending()&&!copies.current(old),"A completed shutdown fence can cancel pending readback safely");long next=copies.begin();check(next!=old&&copies.current(next),"A restarted scene receives a different readback ticket");check(!copies.finish(old)&&copies.pending()&&copies.current(next),"Delayed canceled completion cannot map or clear a newer scene copy");check(copies.finish(next)&&!copies.pending(),"The current completion alone releases the in-flight slot");check(!copies.finish(next),"Repeated callback completion is idempotent");
+        long deferred=copies.begin();check(copies.current(deferred),"Without a completion fence a pending copy remains live for deferred GPU cleanup");check(copies.finish(deferred)&&!copies.pending(),"Deferred GPU completion can release resources after immediate world detachment");
+    }
+    private static void delayedReadbackLifecycle()throws Exception{
+        var epochField=AvatarCamera.class.getDeclaredField("generation");epochField.setAccessible(true);var invalidField=AvatarCamera.class.getDeclaredField("invalid");invalidField.setAccessible(true);long savedEpoch=epochField.getLong(null);boolean savedInvalid=invalidField.getBoolean(null);Object oldWorld=new Object(),newWorld=new Object();
+        try{
+            invalidField.setBoolean(null,false);long captured=epochField.getLong(null);check(AvatarCamera.frameIsCurrent(captured,oldWorld,oldWorld,true,true),"A completed frame from the current live scene is publishable");
+            check(!AvatarCamera.frameIsCurrent(captured,oldWorld,newWorld,true,true),"Old-world GPU completion is rejected even before another extraction notices the world change");check(!AvatarCamera.frameIsCurrent(captured,oldWorld,null,true,true),"Logout rejects an in-flight frame immediately");
+            AvatarCamera.invalidate();check(epochField.getLong(null)!=captured,"Resource invalidation immediately advances the actual camera epoch");check(!AvatarCamera.frameIsCurrent(captured,oldWorld,oldWorld,true,true),"A resource-invalidated frame cannot reach the stream callback");
+            invalidField.setBoolean(null,false);check(!AvatarCamera.frameIsCurrent(captured,oldWorld,oldWorld,true,true),"Clearing invalid during disposal cannot revive an old GPU completion");
+            long fresh=epochField.getLong(null);check(AvatarCamera.frameIsCurrent(fresh,newWorld,newWorld,true,true),"A fresh scene can publish after disposal");check(!AvatarCamera.frameIsCurrent(fresh,newWorld,newWorld,false,true),"A disposed scene owner cannot publish");check(!AvatarCamera.frameIsCurrent(fresh,newWorld,newWorld,true,false),"A stopped stream cannot publish");
+            invalidField.setBoolean(null,true);check(!AvatarCamera.frameIsCurrent(fresh,newWorld,newWorld,true,true),"Invalid scene flag independently blocks completion");invalidField.setBoolean(null,false);check(!AvatarCamera.frameIsCurrent(fresh,null,null,true,true),"No-world completion is never publishable");
+        }finally{epochField.setLong(null,savedEpoch);invalidField.setBoolean(null,savedInvalid);}
+    }
+}

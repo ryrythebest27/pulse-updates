@@ -6,7 +6,7 @@ import {CATALOG,LIMITS,emptyLook} from '../src/protocol.mjs';
 import {testHub,join,send,fakeIdentity,memory} from './support.mjs';
 
 test('static relay cosmetic IDs exactly match the client catalog slots',async()=>{
-  const source=await readFile(new URL('../../../src/main/java/ultrafps/pulse/cosmetics/CosmeticCatalog.java',import.meta.url),'utf8');
+  const source=await readFile(new URL('../../src/main/java/ultrafps/pulse/cosmetics/CosmeticCatalog.java',import.meta.url),'utf8');
   const expected={hat:[],glasses:[],cape:[],pet:[]};for(const match of source.matchAll(/new Item\("([a-z_]+)",[^\n]+?Slot\.(HAT|GLASSES|CAPE|PET),/g))expected[match[2].toLowerCase()].push(match[1]);for(const slot of Object.keys(expected))assert.deepEqual(CATALOG[slot].slice(1),expected[slot]);
 });
 test('SQLite account caches and persistent leaderboard storage remain bounded',()=>{

@@ -18,10 +18,10 @@ public final class BlockymonApp extends GameApp {
     private static final Color TEAL=new Color(0x4da894),GOLD=new Color(0xd6a759);
     public BlockymonApp(){super("pulse_blockymon","Blockymon");}
     private BlockymonState state(){return PhoneGameStore.get().blockymon;}
-    private boolean act(Function<BlockymonState,Boolean> mutation){boolean ok=Boolean.TRUE.equals(PhoneGameStore.transaction(root->mutation.apply(root.blockymon)));if(ok)changed=System.currentTimeMillis();return ok;}
+    private boolean act(Function<BlockymonState,Boolean> mutation){var old=state().battle;var a=old==null?null:old.player().creature;var d=old==null?null:old.enemy().creature;int hp=a==null?0:a.hp,enemy=d==null?0:d.hp;boolean ok=Boolean.TRUE.equals(PhoneGameStore.transaction(root->mutation.apply(root.blockymon)));if(ok){changed=System.currentTimeMillis();var b=state().battle;if(b!=null){if(a!=null&&a.id.equals(b.player().creature.id)&&hp>b.player().creature.hp)feedback.impact("ally","−"+(hp-b.player().creature.hp),75,260,AppPaint.PINK);if(d!=null&&d.id.equals(b.enemy().creature.id)&&enemy>b.enemy().creature.hp)feedback.impact("foe","−"+(enemy-b.enemy().creature.hp),205,184,GOLD);}}return ok;}
     private void page(String next){pane=next;scroll.reset();}
     @Override public void onOpen(){pane=state().contacts.incoming!=null||state().contacts.duel!=null?"friends":"map";scroll.reset();}
-    @Override public boolean animating(){return System.currentTimeMillis()-changed<600;}
+    @Override public boolean animating(){return feedback.active()||System.currentTimeMillis()-changed<600;}
     @Override public boolean back(){if(!pane.equals("map")){page(returnPane.equals(pane)?"map":returnPane);returnPane="map";return true;}return super.back();}
     private static void text(Graphics2D g,String s,double x,double y,int size,Color color){Ui.text(g,s,x,y,Ui.font(600,size),color);}
     private static void center(Graphics2D g,String s,double x,double y,int size,Color color){Ui.text(g,s,x,y,Ui.font(600,size),color,Ui.Align.CENTER);}
@@ -97,7 +97,7 @@ public final class BlockymonApp extends GameApp {
         var b=s.battle;var a=b.player();var d=b.enemy();
         if(b.finished()){result(g,c,s,b);return;}
         center(g,b.opponent,140,97,12,Ui.text());text(g,"Turn "+(b.turn+1),17,119,9,Ui.text2());text(g,"Energy "+a.creature.energy+" + "+(a.creature.held==6?3:2),177,119,10,GOLD);
-        BlockymonArt.landscape(g,12,133,256,183,b.region,c.time);BlockymonArt.creature(g,d.creature.species,d.creature.alternate,205,226,76,c.time,true);BlockymonArt.creature(g,a.creature.species,a.creature.alternate,75,301,82,c.time,true);
+        BlockymonArt.landscape(g,12,133,256,183,b.region,GameFeedback.reducedMotion?0:c.time);BlockymonArt.creature(g,d.creature.species,d.creature.alternate,205+feedback.recoil("foe"),226,76,GameFeedback.reducedMotion?0:c.time,true);BlockymonArt.creature(g,a.creature.species,a.creature.alternate,75+feedback.recoil("ally"),301,82,GameFeedback.reducedMotion?0:c.time,true);feedback.impacts(g);
         text(g,d.creature.name()+" · "+d.creature.level,22,154,13,new Color(0x233c4b));hp(g,22,166,126,d.creature.hp,d.creature.maxHp(),true);text(g,BlockymonCatalog.types(d.creature.def()),22,204,9,new Color(0x385366));
         text(g,a.creature.name()+" · "+a.creature.level,128,257,12,new Color(0x233c4b));hp(g,128,269,126,a.creature.hp,a.creature.maxHp(),true);text(g,Ui.ellipsize(g,a.conditions(),Ui.font(600,8),245),18,332,8,Ui.text2());
         for(int i=0;i<b.allies.size();i++){int index=i;var f=b.allies.get(i);double x=29+i*43;Ui.circle(g,i==b.active?TEAL:Ui.card2(),x,353,17);BlockymonArt.creature(g,f.creature.species,f.creature.alternate,x,366,27,c.time,f.creature.hp>0);c.button(x-20,335,40,37,()->act(v->v.act("switch",index)));}

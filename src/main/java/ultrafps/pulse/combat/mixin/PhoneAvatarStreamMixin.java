@@ -9,4 +9,6 @@ import ultrafps.pulse.phone.AvatarCamera;
 public abstract class PhoneAvatarStreamMixin {
     @Inject(method="wantStream",at=@At("HEAD"),cancellable=true)
     private static void pulse$avatarStream(int height,Consumer<BufferedImage> consumer,CallbackInfo ci){if(AvatarCamera.request(height,consumer))ci.cancel();}
+    @ModifyConstant(method="onWorldRendered",constant=@Constant(longValue=120L))
+    private static long pulse$boundedRearStream(long original){if(!ultrafps.pulse.phone.PhoneHook.inCall())return original;var calls=fr.zeffut.mcphone.client.net.Calls.get();return ultrafps.pulse.phone.call.CallVideoPolicy.interval(calls.direct(),calls.current().group(),0);}
 }

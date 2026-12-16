@@ -14,6 +14,8 @@ for filename, expected in dependency_lock.items():
 version = json.loads((root / 'src/base/resources/fabric.mod.json').read_bytes())['version']
 output = root / f'dist/pulse-{version}+26.3.jar'
 output.parent.mkdir(exist_ok=True)
+if output.exists():
+    raise FileExistsError(f"Refusing to replace an existing Pulse artifact: {output.name}")
 entries, origins = {}, {}
 
 def add(name, data, origin):
@@ -55,7 +57,7 @@ add('assets/pulse/update/helper.sha256', hashlib.sha256(helper_bytes).hexdigest(
 
 # Only the reviewed browser helper and exact Microsoft SDK dependencies may be embedded.
 web_lock = json.loads((root / 'vendor/phone-web-lock.json').read_bytes())
-web_dir = root / '.work/phone531/web-build'
+web_dir = root / '.work/phone533/web-build'
 web_manifest = (web_dir / 'manifest.json').read_bytes()
 if hashlib.sha256(web_manifest).hexdigest() != web_lock['manifestSha256']:
     raise RuntimeError('Web helper manifest changed; review its source/build before updating the lock')
@@ -111,7 +113,7 @@ inventory = {'version': version, 'baseSourceFiles': len(base_sources),
 add('META-INF/pulse-build-inventory.json', json.dumps(inventory, indent=2).encode(), 'generated inventory')
 
 # Fixed ordering/timestamps make identical inputs reproducible.
-with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as target:
+with ZipFile(output, 'x', ZIP_DEFLATED, compresslevel=9) as target:
     for name in sorted(entries):
         info = ZipInfo(name, (2026, 12, 14, 0, 0, 0))
         info.compress_type, info.external_attr = ZIP_DEFLATED, 0o644 << 16

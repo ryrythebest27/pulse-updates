@@ -1,0 +1,16 @@
+package ultrafps.pulse.phone.bank;
+import com.google.gson.*;import java.util.*;
+/** Exact small DTOs over the existing mutual-contact channel, never public bank messages. */
+public final class BankWire {
+    private BankWire(){}
+    public static JsonObject base(String type){JsonObject o=new JsonObject();o.addProperty("v",1);o.addProperty("type",type);return o;}
+    public static String header(JsonObject o){if(o==null||o.toString().length()>3000||integer(o,"v",1,1)!=1)throw new IllegalArgumentException("Invalid bank frame");String type=text(o,"type",12);Set<String> keys=switch(type){case "hello"->Set.of("v","type","nonce");case "ready"->Set.of("v","type","nonce","receive");case "transfer"->Set.of("v","type","id","to","epoch","seq","amount","at");case "result"->Set.of("v","type","id","epoch","seq","amount","accepted");case "settled","closed"->Set.of("v","type","id","epoch","seq");default->throw new IllegalArgumentException("Unknown bank frame");};if(!o.keySet().equals(keys))throw new IllegalArgumentException("Unexpected bank fields");return type;}
+    public static String text(JsonObject o,String key,int max){var e=o.get(key);if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isString()||e.getAsString().length()>max)throw new IllegalArgumentException("Expected bank text");return e.getAsString();}
+    public static String id(JsonObject o,String key){String value=text(o,key,36);if(!BankState.uuid(value))throw new IllegalArgumentException("Invalid bank ID");return value;}
+    public static boolean bool(JsonObject o,String key){var e=o.get(key);if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isBoolean())throw new IllegalArgumentException("Expected bank boolean");return e.getAsBoolean();}
+    public static long integer(JsonObject o,String key,long min,long max){var e=o.get(key);if(e==null||!e.isJsonPrimitive()||!e.getAsJsonPrimitive().isNumber())throw new IllegalArgumentException("Expected bank integer");try{long n=e.getAsBigDecimal().longValueExact();if(n<min||n>max)throw new ArithmeticException();return n;}catch(ArithmeticException invalid){throw new IllegalArgumentException("Invalid bank integer");}}
+    public static JsonObject transfer(BankState.Sent gift){JsonObject o=base("transfer");o.addProperty("id",gift.id);o.addProperty("to",gift.to);o.addProperty("epoch",gift.epoch);o.addProperty("seq",gift.sequence);o.addProperty("amount",gift.amount);o.addProperty("at",gift.at);return o;}
+    public static BankState.Sent readTransfer(JsonObject o){var s=new BankState.Sent();s.id=id(o,"id");s.to=text(o,"to",10);if(!BankState.number(s.to))throw new IllegalArgumentException("Invalid gift recipient");s.epoch=id(o,"epoch");s.sequence=integer(o,"seq",1,Long.MAX_VALUE-1);s.amount=integer(o,"amount",1,BankState.MAX_GIFT);s.at=integer(o,"at",0,4102444800000L);return s;}
+    public static JsonObject result(BankState.Receipt receipt){JsonObject o=base("result");o.addProperty("id",receipt.id);o.addProperty("epoch",receipt.epoch);o.addProperty("seq",receipt.sequence);o.addProperty("amount",receipt.amount);o.addProperty("accepted",receipt.accepted);return o;}
+    public static JsonObject receipt(String type,String id,String epoch,long sequence){JsonObject o=base(type);o.addProperty("id",id);o.addProperty("epoch",epoch);o.addProperty("seq",sequence);return o;}
+}

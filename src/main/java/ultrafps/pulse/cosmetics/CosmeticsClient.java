@@ -8,7 +8,7 @@ import ultrafps.pulse.phone.apps.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Local visual state plus bounded appearance snapshots from existing mutual phone contacts. */
+/** Real player/world render state plus bounded UUID-bound contact and same-server appearances. */
 public final class CosmeticsClient {
     private record Remote(CosmeticsLook look,long at){}
     public record PetDraw(UUID owner,String item,double px,double py,double pz,double x,double y,double z,double yaw,double walking,boolean animate){}
@@ -21,12 +21,14 @@ public final class CosmeticsClient {
     private static long lastBroadcast,lastTick;
     private static int localHash;
     private static int broadcastCursor;
+    private static volatile String sharingStatus="Open a world to wear your cosmetics.";
     private CosmeticsClient(){}
     public static CosmeticsLook look(UUID player){return visible.getOrDefault(player,CosmeticsLook.EMPTY);}
     public static List<PetDraw> pets(){return pets;}
     public static boolean animate(){return animations;}
+    public static String sharingStatus(){return sharingStatus;}
     public static void changed(){lastBroadcast=0;}
-    public static void clear(){remote.clear();followers.clear();visible=Map.of();pets=List.of();world=null;lastTick=lastBroadcast=0;broadcastCursor=0;CosmeticRender.lastQuads=0;}
+    public static void clear(){remote.clear();followers.clear();visible=Map.of();pets=List.of();world=null;lastTick=lastBroadcast=0;broadcastCursor=0;CosmeticRender.lastQuads=0;sharingStatus="Open a world to wear your cosmetics.";}
     public static void receive(String from,JsonObject body){
         if(PhonePeers.friend(from)==null)return;
         try{CosmeticsLook look=CosmeticsLook.read(body);long now=System.currentTimeMillis();Remote prior=remote.get(from);if(prior!=null&&now-prior.at<1000)return;if(remote.size()>=32&&!remote.containsKey(from))return;remote.put(from,new Remote(look,now));}catch(RuntimeException ignored){}
@@ -40,7 +42,7 @@ public final class CosmeticsClient {
         if(online&&state.showFriends){
             for(var entry:remote.entrySet()){
                 var friend=PhonePeers.friend(entry.getKey());if(friend==null)continue;
-                for(var player:mc.level.players())if(!player.getUUID().equals(mc.player.getUUID())&&(player.getUUID().toString().equals(friend.uuid())||player.getName().getString().equalsIgnoreCase(friend.name()))){looks.put(player.getUUID(),entry.getValue().look);break;}
+                for(var player:mc.level.players())if(!player.getUUID().equals(mc.player.getUUID())&&ultrafps.pulse.ascension.PulseBadgeIndex.samePlayer(friend.uuid(),friend.name(),player.getUUID(),player.getName().getString())){looks.put(player.getUUID(),entry.getValue().look);break;}
             }
         }
         if(state.showFriends&&ultrafps.pulse.social.PulseSocial.ready()){
@@ -62,9 +64,10 @@ public final class CosmeticsClient {
             nextPets.add(new PetDraw(id,look.pet(),follower.previousX,follower.previousY,follower.previousZ,follower.x,follower.y,follower.z,Math.toRadians(180-player.getYRot()),Math.min(1,player.getDeltaMovement().horizontalDistance()*6),state.animations));
         }
         followers.keySet().retainAll(present);pets=List.copyOf(nextPets);
-        int hash=own.hashCode();if(hash!=localHash){lastBroadcast=0;localHash=hash;}
-        if(online&&now-lastBroadcast>=8000){lastBroadcast=now;CosmeticsLook shared=state.showOwn?own:CosmeticsLook.EMPTY;
-            var candidates=fr.zeffut.mcphone.client.net.Online.get().friends.stream().filter(friend->mc.level.players().stream().anyMatch(p->p.getUUID().toString().equals(friend.uuid())||p.getName().getString().equalsIgnoreCase(friend.name()))).limit(32).toList();
+        CosmeticsLook shared=state.sharedLook();int hash=shared.hashCode();if(hash!=localHash){lastBroadcast=0;localHash=hash;}
+        sharingStatus=!state.sharing()?"Sharing off · only your client renders your look":ultrafps.pulse.social.PulseSocial.ready()?"Sharing with Pulse players on this server":online?"Sharing with phone friends · server sync offline":"Saved locally · connect to share with other Pulse players";
+        if(online&&now-lastBroadcast>=8000){lastBroadcast=now;
+            var candidates=fr.zeffut.mcphone.client.net.Online.get().friends.stream().filter(friend->mc.level.players().stream().anyMatch(p->ultrafps.pulse.ascension.PulseBadgeIndex.samePlayer(friend.uuid(),friend.name(),p.getUUID(),p.getName().getString()))).limit(32).toList();
             if(!candidates.isEmpty()){for(int i=0;i<Math.min(16,candidates.size());i++){var friend=candidates.get((broadcastCursor+i)%candidates.size());PhonePeers.sendLatest(friend.number(),"cosmetics",shared.packet());}broadcastCursor=(broadcastCursor+Math.min(16,candidates.size()))%candidates.size();}
         }
     }

@@ -31,9 +31,16 @@ public final class WebPhoneChecks {
         if(args.length>1&&args[1].equals("live")){
             try(var browser=WebProcess.open(game,config,UUID.fromString("00000000-0000-0000-0000-000000000078"),"krillion")){
                 reject(()->WebProcess.open(game,config,UUID.fromString("00000000-0000-0000-0000-000000000078"),"krillion"),"Concurrent use of the same profile is rejected");
-                long until=System.currentTimeMillis()+15000;while(browser.image()==null&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);check(browser.image()!=null,"Actual Java bridge receives browser pixels");browser.route("party");long seq=browser.sequence();until=System.currentTimeMillis()+8000;while(browser.sequence()<seq+10&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);check(browser.sequence()>=seq+3,"Frames continue after fixed route command");
+                long until=System.currentTimeMillis()+20000;while((browser.image()==null||!browser.state().equals("ready"))&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);long settled=browser.sequence();while(browser.sequence()<settled+8&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);check(browser.image()!=null,"Actual Java bridge receives browser pixels: "+browser.state()+" / "+browser.code());browser.route("party");long seq=browser.sequence();until=System.currentTimeMillis()+8000;while(browser.sequence()<seq+10&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);check(browser.sequence()>=seq+3,"Frames continue after fixed route command");
                 ImageIO.write(browser.image(),"png",root.resolve("java-browser.png").toFile());var field=WebProcess.class.getDeclaredField("process");field.setAccessible(true);Process child=(Process)field.get(browser);browser.close();check(child.waitFor(3,java.util.concurrent.TimeUnit.SECONDS)&&!child.isAlive(),"Actual helper process exits through its lifecycle API");
             }
+            check(WebBundle.extract(game).equals(exe),"Windows browser startup leaves no unexpected files beside its pinned DLLs");
+            try(var browser=WebProcess.open(game,config,UUID.fromString("00000000-0000-0000-0000-000000000078"),"tiktok")){
+                long until=System.currentTimeMillis()+20000;while((browser.image()==null||!browser.state().equals("ready"))&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);long settled=browser.sequence();while(browser.sequence()<settled+8&&browser.alive()&&System.currentTimeMillis()<until)Thread.sleep(50);
+                check(browser.image()!=null&&browser.state().equals("ready"),"Second app starts after Krillion: "+browser.state()+" / "+browser.code());
+                ImageIO.write(browser.image(),"png",root.resolve("java-tiktok.png").toFile());
+            }
+            check(WebBundle.extract(game).equals(exe),"TikTok exit preserves the verified helper for another start");
         }
         System.out.println("WEB PHONE CHECKS="+checks+" PASS");
     }

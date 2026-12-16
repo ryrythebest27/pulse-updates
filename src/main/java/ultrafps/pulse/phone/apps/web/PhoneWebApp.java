@@ -35,7 +35,13 @@ public abstract class PhoneWebApp extends GameApp {
         IO.execute(()->{
             WebProcess opened=null;String problem="";
             try{opened=WebProcess.open(game,config,account,app);}
-            catch(IOException|RuntimeException failure){problem=failure instanceof FileNotFoundException?"Web apps are not installed in this build.":"The phone browser could not start. It needs Windows x64 and Microsoft WebView2 Runtime.";}
+            catch(IOException|RuntimeException failure){
+                ultrafps.pulse.Pulse.LOG.warn("Pulse phone browser startup failed ({})",failure.getClass().getSimpleName());
+                problem=failure instanceof FileNotFoundException?"Web apps are not installed in this build.":
+                    failure.getMessage()!=null&&failure.getMessage().contains("already open")?"This web app is already open in another Minecraft instance.":
+                    failure.getMessage()!=null&&failure.getMessage().contains("Windows x64")?failure.getMessage():
+                    "The phone browser could not start or verify its files. Restart Minecraft after updating Pulse. Windows x64 and WebView2 Runtime are required.";
+            }
             boolean discard;
             synchronized(this){discard=ticket!=generation||!active;if(!discard){browser=opened;error=problem;}starting=false;}
             if(discard){if(opened!=null)opened.close();return;}
@@ -52,7 +58,11 @@ public abstract class PhoneWebApp extends GameApp {
     }
     @Override public boolean animating(){return active&&(starting||browser!=null&&System.currentTimeMillis()-frameAt<400);}
     public static void shutdown(){synchronized(APPS){for(var app:APPS){app.active=false;app.stop();}}}
-    private static String explain(String code){return switch(code){case "external-window-disabled"->"This page tried to open another window. Use the site's direct sign-in if available.";case "file-uploads-disabled"->"File uploads are disabled in the phone browser.";case "downloads-disabled"->"Downloads are disabled in the phone browser.";case "official-pages-only"->"The phone keeps this app on its official website.";case "certificate-rejected"->"The website's security certificate was rejected.";case "runtime-unavailable-or-policy-failed"->"Microsoft WebView2 Runtime could not start safely. Check that it is installed.";case "browser-timed-out"->"The website stopped responding. Tap Reload to try again.";default->"The phone browser closed. Tap Reload to try again.";};}
+    private static String explain(String code){
+        if(code.startsWith("startup-filenotfound"))return "A packaged browser component could not load. Update Pulse and restart Minecraft.";
+        if(code.startsWith("runtime-webview2runtimenotfound"))return "Microsoft WebView2 Runtime is missing. Install Microsoft's Evergreen Runtime, then restart Minecraft.";
+        return switch(code){case "external-window-disabled"->"This page tried to open another window. Use the site's direct sign-in if available.";case "file-uploads-disabled"->"File uploads are disabled in the phone browser.";case "downloads-disabled"->"Downloads are disabled in the phone browser.";case "official-pages-only"->"The phone keeps this app on its official website.";case "certificate-rejected"->"The website's security certificate was rejected.";case "runtime-unavailable-or-policy-failed"->"Microsoft WebView2 Runtime could not start safely. Check that it is installed.";case "browser-timed-out"->"The website stopped responding. Tap Reload to try again.";default->"The phone browser closed. Tap Reload to try again.";};
+    }
     private void route(String next){route=next;WebProcess b=browser;if(b!=null)b.route(next);}
     private void retry(){error="";WebProcess b=browser;if(b!=null)b.reload();else start();}
     @Override public void render(Graphics2D g,Ctx c){
@@ -87,6 +97,8 @@ public abstract class PhoneWebApp extends GameApp {
     @Override public void onScroll(double dy){WebProcess b=browser;if(b!=null)b.wheel(pixelX(pointerX),pixelY(pointerY),(int)Math.clamp(-dy*65,-936,936));}
     @Override public boolean charTyped(char value){if(browser==null||Character.isISOControl(value))return false;browser.text(Character.toString(value));return true;}
     @Override public boolean keyPressed(int key,int mods){
-        if(browser==null)return false;String name=switch(key){case 257,335->"ENTER";case 258->"TAB";case 256->"ESCAPE";case 259->"BACKSPACE";case 261->"DELETE";case 263->"LEFT";case 262->"RIGHT";case 265->"UP";case 264->"DOWN";case 268->"HOME";case 269->"END";case 266->"PAGEUP";case 267->"PAGEDOWN";case 65->(mods&2)!=0?"SELECTALL":"";default->"";};if(!name.isEmpty()){browser.key(name);return true;}return (mods&2)!=0;
+        if(browser==null)return false;
+        if(key==86&&(mods&2)!=0){String clip=Minecraft.getInstance().keyboardHandler.getClipboard();if(clip!=null){String text=clip.codePoints().filter(c->c>=32&&c!=127).limit(256).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();browser.text(text);}return true;}
+        String name=switch(key){case 257,335->"ENTER";case 258->"TAB";case 256->"ESCAPE";case 259->"BACKSPACE";case 261->"DELETE";case 263->"LEFT";case 262->"RIGHT";case 265->"UP";case 264->"DOWN";case 268->"HOME";case 269->"END";case 266->"PAGEUP";case 267->"PAGEDOWN";case 65->(mods&2)!=0?"SELECTALL":"";default->"";};if(!name.isEmpty()){browser.key(name);return true;}return (mods&2)!=0;
     }
 }

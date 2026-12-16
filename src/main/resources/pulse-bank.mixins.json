@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "ultrafps.pulse.phone.bank.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["BankAppMixin", "BankHomeMixin", "BankLabelMixin", "BankPrivacyMixin", "BankTransportMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -35,7 +35,12 @@ public final class GroveCanvas {
    int axis=edge%2;float bound=clipping[edge];boolean lower=edge<2;float[] previous=points.getLast();boolean wasInside=lower?previous[axis]>=bound:previous[axis]<=bound;
    for(float[] point:points){boolean inside=lower?point[axis]>=bound:point[axis]<=bound;if(inside!=wasInside){float t=(bound-previous[axis])/(point[axis]-previous[axis]);out.add(new float[]{previous[0]+t*(point[0]-previous[0]),previous[1]+t*(point[1]-previous[1])});}if(inside)out.add(point);previous=point;wasInside=inside;}points=out;
   }
-  if(points.size()<3)return;var batch=((ultrafps.pulse.combat.mixin.CanvasBatchAccess)(Object)draw).pulse$base();float[] a=points.getFirst();
+  if(points.size()<3)return;
+  // Match Batch.rect's front-face order. The glider body used the opposite winding,
+  // so the GPU culled its head/limbs while drawing the wings.
+  double area=0;for(int i=0;i<points.size();i++){float[] p=points.get(i),q=points.get((i+1)%points.size());area+=(double)p[0]*q[1]-(double)q[0]*p[1];}
+  if(area>0)java.util.Collections.reverse(points);
+  var batch=((ultrafps.pulse.combat.mixin.CanvasBatchAccess)(Object)draw).pulse$base();float[] a=points.getFirst();
   for(int i=1;i<points.size()-1;i++){float[] b=points.get(i),d=points.get(i+1);batch.quad(draw.sx(a[0]),draw.sy(a[1]),draw.sx(b[0]),draw.sy(b[1]),draw.sx(d[0]),draw.sy(d[1]),draw.sx(d[0]),draw.sy(d[1]),color,color,color,color);}
  }
  public void sprite(Identifier texture,float x,float y,float size){var image=Minecraft.getInstance().getTextureManager().getTexture(texture);var pose=graphics.pose();pose.pushMatrix();pose.translate(x*scale,y*scale);pose.scale(scale);graphics.blit(image.getTextureView(),com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR),0,0,(int)size,(int)size,0,1,0,1);pose.popMatrix();}

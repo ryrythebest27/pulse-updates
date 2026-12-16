@@ -9,15 +9,17 @@ public final class AutoPetsRun {
     public String id,dailyKey="",phase="shop",result="";
     public long randomState,nextUid=1;
     public int round=1,gold=10,lives=10,trophies,nextGold,savedGold,battles,rolls;
+    /** Missing on older saves: those runs keep their original shop economy. */
+    public int rulesVersion;
     public Pet[] team=new Pet[5];
     public Offer[] offers=new Offer[6],foods=new Offer[2];
     public PetBattle.Result battle;
     public ArrayList<Pet> opponent=new ArrayList<>();
     public HashSet<String> seen=new HashSet<>(),markers=new HashSet<>();
     public AutoPetsRun(){}
-    public AutoPetsRun(String id,long seed,String daily){this.id=id;randomState=seed;dailyKey=daily;reroll(false);}
+    public AutoPetsRun(String id,long seed,String daily){this.id=id;randomState=seed;dailyKey=daily;rulesVersion=1;reroll(false);}
     public int tier(){return Math.min(6,(round+1)/2);}
-    public int regularSlots(){return round>=8?5:round>=4?4:3;}
+    public int regularSlots(){return rulesVersion==0?(round>=8?5:round>=4?4:3):(round>=9?5:round>=5?4:3);}
     public boolean finished(){return phase.equals("won")||phase.equals("lost");}
     public int count(){int n=0;for(Pet p:team)if(p!=null)n++;return n;}
     private int rand(int bound){PetRandom r=new PetRandom(randomState);int n=r.bound(bound);randomState=r.state;return n;}
@@ -30,7 +32,7 @@ public final class AutoPetsRun {
     }
     public boolean freeze(boolean food,int index){Offer[] row=food?foods:offers;if(!phase.equals("shop")||index<0||index>=row.length||row[index]==null)return false;row[index].frozen=!row[index].frozen;return true;}
     private void levelBonus(Pet p,int before){if(p.level()>before){if(p.level()==3)markers.add("max_level");offers[5]=new Offer(rollPet(Math.min(6,tier()+1)));seen.add(offers[5].id);}}
-    private void merge(Pet destination,Pet source){int level=destination.level();destination.attack=Math.max(destination.attack,source.attack);destination.health=Math.max(destination.health,source.health);destination.buff(source.xp,source.xp);destination.xp=Math.min(6,destination.xp+source.xp);if(destination.food.isEmpty())destination.food=source.food;levelBonus(destination,level);}
+    private void merge(Pet destination,Pet source){int level=destination.level();destination.attack=Math.max(destination.attack,source.attack);destination.health=Math.max(destination.health,source.health);int gain=rulesVersion==0?source.xp:1;destination.buff(gain,gain);destination.xp=Math.min(6,destination.xp+source.xp);if(destination.food.isEmpty())destination.food=source.food;levelBonus(destination,level);}
     public boolean buy(int offer,int slot){
         if(!phase.equals("shop")||offer<0||offer>=offers.length||offers[offer]==null||slot<0||slot>=5||gold<3)return false;
         Pet bought=new Pet(offers[offer].id,nextUid++),target=team[slot];
@@ -62,7 +64,7 @@ public final class AutoPetsRun {
         if(target.id.equals("reed_deer")&&slot<4&&team[slot+1]!=null)team[slot+1].buff(target.level(),target.level());return true;
     }
     private void endShop(){
-        nextGold=0;savedGold=Math.min(3,gold/3);
+        nextGold=0;savedGold=rulesVersion==0?Math.min(3,gold/3):0;
         for(Pet p:team)if(p!=null){int l=p.level();switch(p.id){
             case "lantern_moth"->Arrays.stream(team).filter(q->q!=null&&q!=p).min(Comparator.comparingInt(q->q.health)).ifPresent(q->q.buff(0,2*l));
             case "moss_mule"->nextGold=Math.min(10,nextGold+l);
@@ -98,6 +100,7 @@ public final class AutoPetsRun {
         }return out;
     }
     public void validate(){
+        if(rulesVersion<0||rulesVersion>1)throw new IllegalArgumentException("Unknown pet arena rules");
         if(!AutoPetsState.uuid(id)||dailyKey==null||!dailyKey.isEmpty()&&!AutoPetsState.date(dailyKey)||phase==null||!Set.of("shop","battle","won","lost").contains(phase)||result==null||result.length()>140||nextUid<1||nextUid>1000000||round<1||round>30||gold<0||gold>50||lives<0||lives>10||trophies<0||trophies>10||nextGold<0||nextGold>10||savedGold<0||savedGold>3||battles<0||battles>30||rolls<0||rolls>10000||team==null||team.length!=5||offers==null||offers.length!=6||foods==null||foods.length!=2||seen==null||!PetCatalog.PETS.keySet().containsAll(seen)||markers==null||!AutoPetsState.FEATS.containsAll(markers)||opponent==null||opponent.size()>5)throw new IllegalArgumentException("Invalid pet arena save");
         HashSet<Long> ids=new HashSet<>();for(Pet p:team)if(p!=null){p.validate();if(!ids.add(p.uid)||p.uid>=nextUid)throw new IllegalArgumentException("Duplicate pet identity");}
         for(Offer o:offers)if(o!=null&&!PetCatalog.PETS.containsKey(o.id))throw new IllegalArgumentException("Invalid pet shop");for(Offer o:foods)if(o!=null&&!PetCatalog.FOODS.containsKey(o.id))throw new IllegalArgumentException("Invalid food shop");

@@ -18,16 +18,17 @@ public final class BedDefenseApp extends GameApp {
     private long frame;
     public BedDefenseApp(){super("pulse_beddefense","Bed Defense");}
     private BedDefenseState state(){return PhoneGameStore.get().bedDefense;}
-    private boolean act(Function<BedDefenseState,Boolean> action){return Boolean.TRUE.equals(PhoneGameStore.transaction(root->{if(!action.apply(root.bedDefense))return false;root.bedDefense.sync();return true;}));}
+    private boolean act(Function<BedDefenseState,Boolean> action){var old=state().run;int towers=old==null?0:old.countTowers(),level=old!=null&&selected>=0&&old.towers[selected]!=null?old.towers[selected].level:0,layers=old!=null&&selected>=0?old.height(selected):0;boolean active=old!=null&&old.active;boolean saved=Boolean.TRUE.equals(PhoneGameStore.transaction(root->{if(!action.apply(root.bedDefense))return false;root.bedDefense.sync();return true;}));if(saved){var r=state().run;if(r!=null){String text=r.countTowers()>towers?"Tower built · ready to defend":selected>=0&&r.towers[selected]!=null&&r.towers[selected].level>level?"Tower upgraded · level "+r.towers[selected].level:selected>=0&&r.height(selected)>layers?"Defensive layer placed":!active&&r.active?"Wave "+r.wave+" incoming":"Defense updated · saved";feedback.note(text,AppPaint.GREEN);}}return saved;}
     @Override public void onOpen(){page=state().run!=null&&!state().run.ended?"world":"home";frame=System.nanoTime();confirmRetire=false;}
     @Override public void onClose(){state().sync();PhoneGameStore.save();}
     @Override public boolean back(){if(!page.equals("world")&&!page.equals("home")){page=state().run!=null&&!state().run.ended?"world":"home";scroll.reset();frame=System.nanoTime();return true;}return super.back();}
-    @Override public boolean animating(){var r=state().run;return page.equals("world")&&r!=null&&!r.paused&&!r.ended;}
+    @Override public boolean animating(){var r=state().run;return feedback.active()||page.equals("world")&&r!=null&&!r.paused&&!r.ended;}
     @Override public void render(Graphics2D g,Ctx c){
         AppPaint.bg(g);header(g,c,"Bed Defense",null,null);var s=state();var r=s.run;
         long now=System.nanoTime();double elapsed=frame==0?0:(now-frame)/1e9;frame=now;
         if(page.equals("world")&&r!=null){r.advance(elapsed);s.sync();if(r.ended)page="result";}
         switch(page){case "home"->home(g,c,s);case "world"->world(g,c,s);case "shop"->shop(g,c,s);case "tower"->tower(g,c,s);case "trap"->trap(g,c,s);case "forge"->forge(g,c,s);case "team"->team(g,c,s);case "options"->options(g,c,s);case "history"->history(g,c,s);case "rules"->rules(g,c);case "result"->result(g,c,s);default->page="home";}
+        if(page.equals("world"))feedback.caption(g,14,410,252);
     }
     private static void wrap(Graphics2D g,String text,double x,double y,int width,int size,Color color,int lines){var rows=Ui.wrap(g,text,Ui.font(400,size),width);for(int i=0;i<Math.min(lines,rows.size());i++)Ui.text(g,rows.get(i),x,y+i*(size+4),Ui.font(400,size),color);}
     private void go(String page){if(!page.equals("options"))confirmRetire=false;this.page=page;scroll.reset();notice="";frame=System.nanoTime();}

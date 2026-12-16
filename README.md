@@ -2,9 +2,9 @@
 
 Minecraft Java 26.3 / Fabric / Java 25.
 
-Pulse 5.32.0 adds Blockymon, Bed Defense, Block Auto Pets, Redstone Rush, World Guessr,
-contact UNO parties and an original 3D cosmetics shop to the phone Game Center.
-See [release notes](Pulse-5.32-RELEASE.md), [game guide](Pulse-5.32-GAMES.md) and
+Pulse 5.33.0 improves phone game feedback, hardware keyboard input, game search,
+web-app startup, the shared Pulse Bank, and the independent call camera.
+See [release notes](Pulse-5.33-RELEASE.md), [game guide](Pulse-5.33-GAMES.md) and
 [how updates work](Pulse-UPDATES.md).
 
 Download the client JAR from [Releases](https://github.com/ryrythebest27/pulse-updates/releases).
@@ -21,6 +21,6 @@ its executable is in the client JAR and retains its GPL license. SOURCE-BUILD.tx
 external build dependencies. Personal configuration, contacts, credentials, signing keys and
 the third-party phone source fork are excluded.
 
-Cloudflare hosting is paused at the user's request. Server-wide chat and global boards
-remain disabled and hidden; the tested source is included for the later deployment.
+Cloudflare account authorization is pending. Server-wide chat and global boards
+remain disabled and hidden; the tested source is included for deployment after authorization.
 Blockymon currently supports friendly contact battles; global ranked matchmaking is pending.

@@ -17,7 +17,14 @@ public final class CosmeticsChecks {
     private static void rejects(Runnable action,String what){boolean rejected=false;try{action.run();}catch(RuntimeException e){rejected=true;}yes(rejected,what);}
     public static final class Saved {public CosmeticsState cosmetics=new CosmeticsState();public WalletState wallet=new WalletState();void validate(){cosmetics.validate();wallet.validate();}}
     public static void main(String[] args)throws Exception{
-        purchases();wire();following();meshes(Path.of(args[0]));saves(Path.of(args[0]));System.out.println("COSMETICS CHECKS="+checks+" PASS");
+        purchases();sharing();wire();following();meshes(Path.of(args[0]));saves(Path.of(args[0]));System.out.println("COSMETICS CHECKS="+checks+" PASS");
+    }
+    private static void sharing(){
+        CosmeticsState s=new CosmeticsState();WalletState w=new WalletState();w.balance=10000;CosmeticPurchases.buy(s,w,"fern_cap",1800000000000L,true);CosmeticPurchases.buy(s,w,"pocket_fox",1800000000000L,true);
+        s.showOwn=false;yes(s.sharedLook().equals(CosmeticsLook.EMPTY),"Old hidden-own save remains private after update");s.showLocally(true);yes(!s.sharing()&&s.sharedLook().equals(CosmeticsLook.EMPTY),"Turning local visibility on cannot silently enable sharing");s.share(true);s.showLocally(false);yes(!s.showOwn&&s.sharedLook().hat().equals("fern_cap")&&s.sharedLook().pet().equals("pocket_fox"),"Local preview can be hidden while sharing actual equipped accessories");
+        s.showPetsLocally(false);yes(s.look().pet().isEmpty()&&s.sharedLook().pet().equals("pocket_fox"),"Local pet visibility does not unequip or stop remote pets");s.share(false);yes(s.sharedLook().equals(CosmeticsLook.EMPTY)&&s.pet.equals("pocket_fox"),"Disabling sharing clears public appearance without deleting gear");
+        s.shareOwn=null;s.sharePet=null;s.showOwn=true;s.showPets=false;yes(s.sharedLook().hat().equals("fern_cap")&&s.sharedLook().pet().isEmpty(),"Legacy hidden-pet preference remains private on migration");s.showPetsLocally(true);yes(s.look().pet().equals("pocket_fox")&&s.sharedLook().pet().isEmpty(),"Viewing a legacy-hidden pet locally does not start sharing it");s.share(true);yes(s.sharedLook().pet().equals("pocket_fox"),"Explicit share look publishes all equipped catalog IDs");
+        s.showLocally(false);var restored=JSON.fromJson(JSON.toJson(s),CosmeticsState.class);restored.validate();yes(restored.sharedLook().equals(s.sharedLook())&&!restored.showOwn&&restored.sharing(),"Visibility and sharing remain independent across save/resume");
     }
     private static void purchases(){
         CosmeticsState s=new CosmeticsState();WalletState wallet=new WalletState();s.validate();long before=wallet.balance;

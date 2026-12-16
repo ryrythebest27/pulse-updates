@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "pulse",
-  "version": "5.32.0",
+  "version": "5.33.0",
   "name": "Pulse",
   "description": "Pulse: a redstone-styled Minecraft 26.3 client. Right Shift opens the HUD editor and settings. Includes the UltraFPS boost.",
   "authors": [
@@ -24,7 +24,8 @@
     "ultrafps.mixins.json",
     "pulse-combat.mixins.json",
     "pulse-cosmetics.mixins.json",
-    "pulse-pc-audio.mixins.json"
+    "pulse-pc-audio.mixins.json",
+    "pulse-bank.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.19.0",

@@ -12,4 +12,4 @@ The public verification key is in `TrustedReleaseKey.java`. The private publishe
 
 Development validation: 209 assertions passed, including signature and JSON tampering, foreign keys, incompatible releases, unsafe paths, occupied destinations, changed installed files, exact backups, cancellation, downgrade rejection and rollback after an injected filesystem error. Separate JVMs verified that installation waits for two shared runtime locks to release. These fixtures use an ephemeral test key; the production private key is never used by the tests. Native Minecraft integration is recorded separately with each build.
 
-This mechanism updates Pulse code. Third-party mods retain their own installation and licensing requirements. Cloudflare is unnecessary for update downloads and remains paused for the separate live-social service.
+This mechanism updates Pulse code. Third-party mods retain their own installation and licensing requirements. Cloudflare is unnecessary for update downloads. Its separate live-social service still needs account authorization before deployment.

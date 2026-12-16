@@ -18,20 +18,24 @@ public final class DungeonApp extends GameApp {
     private int detailUid=-1;
     private boolean detailUpgraded;
     private boolean showStart,confirmRetire;
-    private long animation;
+    private long animation,projectileAt;
     private String playedIcon="attack";
-    private record FloatText(String text,double x,double y,Color color,long at){}
-    private final ArrayList<FloatText> floats=new ArrayList<>();
+    private record EnemyEcho(String id,int phase,double x,long at){}
+    private final ArrayList<EnemyEcho> echoes=new ArrayList<>();
     public DungeonApp(){super("pulse_dungeon","Dungeon of Doom");}
     private DungeonState state(){return PhoneGameStore.get().dungeon;}
-    @Override public void onOpen(){pane="main";showStart=state().run==null;selected=-1;phaseSeen="";}
+    @Override public void onOpen(){pane="main";showStart=state().run==null;selected=-1;phaseSeen="";feedback.clear();echoes.clear();}
     @Override public boolean back(){if(!pane.equals("main")){pane=previousPane.equals(pane)?"main":previousPane;previousPane="main";deckMode="";scroll.reset();return true;}if(confirmRetire){confirmRetire=false;return true;}return super.back();}
-    @Override public boolean animating(){return System.currentTimeMillis()-animation<450;}
+    @Override public boolean animating(){return feedback.active()||System.currentTimeMillis()-animation<800;}
     private boolean act(Function<DungeonState,Boolean> action){
         var old=state().run;int oldHP=old==null?0:old.hp;int[] oldEnemies=old!=null&&old.fight!=null?old.fight.foes.stream().mapToInt(e->e.hp).toArray():new int[0];
+        var oldFoes=old!=null&&old.fight!=null?old.fight.foes.stream().map(e->new EnemyEcho(e.id,e.phase,enemyX(old.fight,old.fight.foes.indexOf(e)),0)).toList():List.<EnemyEcho>of();
         boolean saved=Boolean.TRUE.equals(PhoneGameStore.transaction(root->{if(!action.apply(root.dungeon))return false;root.dungeon.sync(System.currentTimeMillis());settleRewards(root);return true;}));
         if(!saved)return false;animation=System.currentTimeMillis();var r=state().run;
-        if(r!=null){if(r.hp<oldHP)floats.add(new FloatText("−"+(oldHP-r.hp),64,101,AppPaint.PINK,animation));if(r.fight!=null)for(int i=0;i<Math.min(oldEnemies.length,r.fight.foes.size());i++){int loss=oldEnemies[i]-r.fight.foes.get(i).hp;if(loss>0)floats.add(new FloatText("−"+loss,enemyX(r.fight,i),220,GOLD,animation));}}
+        if(r!=null){if(r.hp<oldHP)feedback.impact("hero","−"+(oldHP-r.hp),64,104,AppPaint.PINK);else if(r.hp>oldHP&&oldHP>0)feedback.impact("hero","+"+(r.hp-oldHP),64,104,MINT);
+            for(int i=0;i<oldEnemies.length;i++){int hp=r.fight!=null&&i<r.fight.foes.size()?r.fight.foes.get(i).hp:0,loss=oldEnemies[i]-hp;
+                if(loss>0){var foe=oldFoes.get(i);boolean combat=r.phase.equals("combat");feedback.impact("enemy"+i,"−"+loss,combat?foe.x:250,combat?204:148,GOLD);if(hp==0)echoes.add(new EnemyEcho(foe.id,foe.phase,foe.x,animation));}
+            }while(echoes.size()>6)echoes.removeFirst();}
         return true;
     }
     private static void settleRewards(PhoneGameState root){
@@ -49,7 +53,8 @@ public final class DungeonApp extends GameApp {
         if(r.finished()){result(g,c,s,r);return;}
         hud(g,c,r);
         switch(r.phase){case "map"->map(g,c,r);case "combat"->combat(g,c,r);case "reward","treasure"->reward(g,c,r);case "shop"->shop(g,c,r);case "rest"->rest(g,c,r);case "event"->event(g,c,r);default->{}}
-        floats.removeIf(f->System.currentTimeMillis()-f.at>700);for(var f:floats){double age=(System.currentTimeMillis()-f.at)/700.0;Ui.text(g,f.text,f.x,f.y-age*24,Ui.font(700,17),Ui.alpha(f.color,Math.max(0,1-age)),Ui.Align.CENTER);}
+        echoes.removeIf(e->System.currentTimeMillis()-e.at>600);for(var e:echoes){double age=(System.currentTimeMillis()-e.at)/600.0;boolean combat=r.phase.equals("combat");Graphics2D ghost=(Graphics2D)g.create();ghost.setComposite(AlphaComposite.SrcOver.derive((float)Math.max(0,(1-age)*.7)));DungeonArt.foe(ghost,e.id,(combat?e.x:250)+(GameFeedback.reducedMotion?0:Math.sin(age*17)*4),(combat?241:180)+(GameFeedback.reducedMotion?0:age*10),combat?72:26,GameFeedback.reducedMotion?0:c.time,e.phase);ghost.dispose();}
+        feedback.impacts(g);
     }
     private void backPill(Graphics2D g,Ctx c){pill(g,c,"Back to run",18,548,244,33,Ui.card2(),Ui.text(),this::back);}
     private static void wrap(Graphics2D g,String text,double x,double y,int width,int size,Color color,int limit){var lines=Ui.wrap(g,text,Ui.font(400,size),width);for(int i=0;i<Math.min(limit,lines.size());i++){String line=lines.get(i);if(i==limit-1&&lines.size()>limit)line=Ui.ellipsize(g,line+"…",Ui.font(400,size),width);Ui.text(g,line,x,y+i*(size+4),Ui.font(400,size),color);}}
@@ -89,7 +94,7 @@ public final class DungeonApp extends GameApp {
         DungeonArt.stage(g,12,147,256,138,r.floor,c.time);
         for(int i=0;i<b.foes.size();i++){var foe=b.foes.get(i);int which=i;double x=enemyX(b,i);var def=DungeonCatalog.ENEMIES.get(foe.id);int width=b.foes.size()==1?218:106;Color ink=foe.hp>0?Color.WHITE:new Color(0x829599);
             Ui.text(g,Ui.ellipsize(g,def.name()+(def.boss()?" · "+(foe.phase+1):""),Ui.font(600,10),width),x,161,Ui.font(600,10),ink,Ui.Align.CENTER);
-            if(foe.hp>0){DungeonArt.foe(g,foe.id,x,241,72,c.time,foe.phase);if(i==target){g.setColor(new Color(0xb3dec7));g.setStroke(new BasicStroke(1.4f));g.draw(new Ellipse2D.Double(x-30,235,65,12));}}
+            if(foe.hp>0){DungeonArt.foe(g,foe.id,x+feedback.recoil("enemy"+i),241,72,GameFeedback.reducedMotion?0:c.time,foe.phase);double hit=feedback.flash("enemy"+i);if(hit>0)Ui.stroke(g,Ui.alpha(AppPaint.PINK,hit),x-31,177,62,64,14,2);if(i==target){g.setColor(new Color(0xb3dec7));g.setStroke(new BasicStroke(1.4f));g.draw(new Ellipse2D.Double(x-30,235,65,12));}}
             Ui.fill(g,new Color(0x46545d),x-43,249,86,5,3);Ui.fill(g,AppPaint.PINK,x-43,249,86*foe.hp/(double)foe.maxHp,5,3);
             var next=b.forecast(foe);String intent=foe.hp==0?"Defeated":next.defeatedByEffects()?"Falls to effects":next.intent().hits()>0?next.hitDamage()+" dmg"+(next.intent().hits()>1?" × "+next.intent().hits():""):next.intent().block()>0?"Guard "+next.intent().block():next.intent().name();
             Ui.text(g,intent,x,269,Ui.font(600,10),GOLD,Ui.Align.CENTER);String status=foe.hp+" HP"+(foe.block>0?" · "+foe.block+" block":"")+(foe.poison>0?" · P"+foe.poison:"")+(foe.burn>0?" · B"+foe.burn:"");Ui.text(g,Ui.ellipsize(g,status,Ui.font(400,8),width),x,281,Ui.font(400,8),new Color(0xb9cdc5),Ui.Align.CENTER);
@@ -107,9 +112,9 @@ public final class DungeonApp extends GameApp {
         if(ready){var card=DungeonCatalog.CARDS.get(chosen.id);if(card.kind().equals("echo")&&b.lastAttackBase==0||card.kind().equals("blood")&&r.hp<=card.extra(chosen.upgraded))ready=false;}
         pill(g,c,"Play card",16,548,118,33,ready?INK:Ui.card2(),ready?Color.WHITE:Ui.text2(),ready?this::play:null);
         pill(g,c,"End turn",146,548,118,33,Ui.card2(),Ui.text(),()->{selected=-1;act(v->v.run.fight.endTurn(v.run));});
-        long elapsed=System.currentTimeMillis()-animation;if(elapsed<340&&elapsed>=0){Graphics2D ghost=(Graphics2D)g.create();double t=elapsed/340.0;ghost.setComposite(AlphaComposite.SrcOver.derive((float)((1-t)*.65)));DungeonArt.emblem(ghost,playedIcon,74+(enemyX(b,target)-74)*t,548-325*t,22*(1-t*.3),GOLD.getRGB());ghost.dispose();}
+        long elapsed=System.currentTimeMillis()-projectileAt;if(!GameFeedback.reducedMotion&&elapsed<340&&elapsed>=0){Graphics2D ghost=(Graphics2D)g.create();double t=elapsed/340.0;ghost.setComposite(AlphaComposite.SrcOver.derive((float)((1-t)*.8)));DungeonArt.emblem(ghost,playedIcon,74+(enemyX(b,target)-74)*t,548-325*t,22*(1-t*.3),GOLD.getRGB());ghost.dispose();}
     }
-    private void play(){var r=state().run;if(r==null||r.fight==null||r.card(selected)==null)return;var card=DungeonCatalog.CARDS.get(r.card(selected).id);playedIcon=DungeonCatalog.attack(card)?"attack":card.kind();int uid=selected;if(act(v->v.run.fight.play(v.run,uid,target)))selected=-1;}
+    private void play(){var r=state().run;if(r==null||r.fight==null||r.card(selected)==null)return;var card=DungeonCatalog.CARDS.get(r.card(selected).id);playedIcon=DungeonCatalog.attack(card)?"attack":card.kind();int uid=selected;if(act(v->v.run.fight.play(v.run,uid,target))){selected=-1;projectileAt=System.currentTimeMillis();feedback.note(card.name(),GOLD);}}
     private static Color rarity(int value){return new Color(new int[]{0x869aa0,0x639d84,0x7c87c7,0xd1aa58}[Math.clamp(value,0,3)]);}
     private static void miniCard(Graphics2D g,DungeonCatalog.Card card,boolean plus,double x,double y,double w,double h,boolean selected,boolean dim,int cost){
         Ui.fill(g,selected?INK:Ui.card2(),x,y,w,h,7);Ui.fill(g,dim?Ui.card2():Ui.card(),x+1.5,y+1.5,w-3,h-3,6);Ui.circle(g,rarity(card.rarity()),x+10,y+11,7);Ui.text(g,Integer.toString(cost),x+10,y+14,Ui.font(700,9),Color.WHITE,Ui.Align.CENTER);Ui.circle(g,rarity(card.rarity()),x+w-9,y+10,2.5);

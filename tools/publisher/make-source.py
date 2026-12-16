@@ -20,6 +20,7 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'vendor/Atkinson-Hyperlegible-OFL.txt', 'Pulse-UPDATES.md', 'Pulse-5.31-RELEASE.md',
              'vendor/phone-web-lock.json', 'relay/package.json', 'relay/wrangler.toml', 'relay/README.md', 'relay/PROTOCOL.md',
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
+             'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
              'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
@@ -36,7 +37,7 @@ For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from i
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
 the three required Microsoft DLL hashes and compiles only the four listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone531/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone533/web-build (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
 per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.
@@ -49,7 +50,9 @@ for a separate project/test key; replacing the production public key breaks upda
 entries['SOURCE-INVENTORY.json'] = json.dumps({'version': version, 'files': {
     name: hashlib.sha256(data).hexdigest() for name, data in sorted(entries.items())}}, indent=2).encode()
 out = root / 'dist' / f'Pulse-{version}-source.zip'
-with ZipFile(out, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
+if out.exists():
+    raise FileExistsError(f'Refusing to replace existing source snapshot: {out.name}')
+with ZipFile(out, 'x', ZIP_DEFLATED, compresslevel=9) as archive:
     for name, data in sorted(entries.items()):
         assert not name.startswith('/') and '..' not in Path(name).parts and '\\' not in name
         assert not any(s in name.lower() for s in ('private.pk8', 'release-public.der', 'phone.json', '.codex/', '.work/'))

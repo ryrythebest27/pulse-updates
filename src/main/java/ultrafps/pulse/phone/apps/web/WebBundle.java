@@ -27,7 +27,10 @@ public final class WebBundle {
         JsonObject entries=root.getAsJsonObject("files");if(entries==null||!entries.keySet().equals(NAMES))throw new IOException("Unexpected browser bundle files");
         Path parent=directory(game.toRealPath().resolve(".pulse-web-runtime"));
         try(var channel=FileChannel.open(parent.resolve(".extract.lock"),StandardOpenOption.CREATE,StandardOpenOption.READ,StandardOpenOption.WRITE,LinkOption.NOFOLLOW_LINKS);var lock=channel.lock()){
-        Path out=directory(parent.resolve(hash(manifest)));
+        // Previous hosts inherited an incomplete Windows environment and could leave a
+        // literal %SystemDrive% cache beside the helper. Keep that directory untouched.
+        Path layout=directory(parent.resolve("host-v2"));
+        Path out=directory(layout.resolve(hash(manifest)));
         try(var list=Files.list(out)){for(Path child:list.limit(NAMES.size()+1).toList())if(!NAMES.contains(child.getFileName().toString()))throw new IOException("Unexpected files beside browser helper");}
         for(String name:NAMES){JsonObject e=entries.getAsJsonObject(name);StrictJson.keys(e,"sha256","size");String expected=StrictJson.text(e,"sha256",64);long size=StrictJson.integer(e,"size",1,2*1024*1024);if(!expected.matches("[0-9a-f]{64}")||MICROSOFT.containsKey(name)&&!MICROSOFT.get(name).equals(expected))throw new IOException("Browser dependency pin changed");
             byte[] bytes=resource(name,2*1024*1024);if(bytes.length!=size||!hash(bytes).equals(expected))throw new IOException("Browser resource hash mismatch");Path target=out.resolve(name);

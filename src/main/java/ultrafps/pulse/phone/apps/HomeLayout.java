@@ -8,8 +8,9 @@ public final class HomeLayout {
     }
     public static List<String> merge(List<String> saved,List<String> defaults,java.util.function.Predicate<String> installed){
         LinkedHashSet<String> order=new LinkedHashSet<>();
-        if(saved!=null)for(String id:saved)if(id!=null&&id.length()<=80&&installed.test(id)&&order.size()<16)order.add(id);
-        for(String id:defaults)if(order.size()<16)order.add(id);
+        boolean bank=installed.test("bank");
+        if(saved!=null)for(String value:saved){String id=bank&&"pulse_wallet".equals(value)?"bank":value;if(id!=null&&id.length()<=80&&installed.test(id)&&order.size()<16)order.add(id);}
+        for(String value:defaults){String id=bank&&"pulse_wallet".equals(value)?"bank":value;if(order.size()<16)order.add(id);}
         return new ArrayList<>(order);
     }
 }

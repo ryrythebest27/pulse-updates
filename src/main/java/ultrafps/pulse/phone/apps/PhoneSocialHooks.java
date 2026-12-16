@@ -19,7 +19,7 @@ public final class PhoneSocialHooks {
             for(String blocked:save.socialBlocked)PulseSocial.setBlocked(UUID.fromString(blocked),true);
             PulseSocial.setEnabled(on);account=id;enabled=on;applied=Set.copyOf(save.socialBlocked);
         }
-        PulseSocial.publishLook(save.cosmetics.showOwn?save.cosmetics.look():CosmeticsLook.EMPTY);
+        PulseSocial.publishLook(save.cosmetics.sharedLook());
         PulseSocial.tick(mc);
     }
 }

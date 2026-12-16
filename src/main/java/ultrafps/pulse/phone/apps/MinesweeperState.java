@@ -10,6 +10,9 @@ public final class MinesweeperState {
     public boolean started,finished,won;
     public int exploded=-1,revealCount;
     public long elapsedMillis;
+    private transient boolean preserveStarterFlags;
+    /** Only replayed historical contact sessions retain the original pre-generation flag rules. */
+    public void legacyFirstReveal(boolean legacy){if(started)throw new IllegalStateException("Minefield already generated");preserveStarterFlags=legacy;}
 
     public MinesweeperState(){}
     public MinesweeperState(int width,int height,int count,long seed){
@@ -19,7 +22,7 @@ public final class MinesweeperState {
     }
     private void start(int safe){
         ArrayList<Integer> choices=new ArrayList<>();
-        for(int i=0;i<mines.length;i++)if(Math.abs(i%width-safe%width)>1||Math.abs(i/width-safe/width)>1)choices.add(i);
+        for(int i=0;i<mines.length;i++)if(Math.abs(i%width-safe%width)>1||Math.abs(i/width-safe/width)>1)choices.add(i);else if(!preserveStarterFlags)flagged[i]=false;
         Collections.shuffle(choices,new Random(seed));
         for(int i=0;i<mineCount;i++)mines[choices.get(i)]=true;
         started=true;
@@ -32,7 +35,7 @@ public final class MinesweeperState {
     }
     public boolean flag(int cell){if(finished||cell<0||cell>=mines.length||revealed[cell])return false;flagged[cell]=!flagged[cell];return true;}
     public boolean reveal(int cell){
-        if(finished||cell<0||cell>=mines.length||revealed[cell]||flagged[cell])return false;
+        if(finished||cell<0||cell>=mines.length||revealed[cell]||(started||preserveStarterFlags)&&flagged[cell])return false;
         if(!started)start(cell);
         if(mines[cell]){revealed[cell]=true;exploded=cell;finished=true;return true;}
         ArrayDeque<Integer> pending=new ArrayDeque<>();pending.add(cell);

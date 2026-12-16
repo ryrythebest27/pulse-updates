@@ -1,0 +1,8 @@
+Accepted guesses supplement: https://github.com/tabatkins/wordle-list
+Source file: https://raw.githubusercontent.com/tabatkins/wordle-list/main/words
+Published by Tab Atkins Jr. under the MIT license; see wordle-guesses-MIT.txt.
+
+This community-published Wordle-style guess list supplements Pulse's existing
+public-domain dictionary. It is used for guesses only. Pulse's separately
+curated daily answer list and its date-to-answer mapping are unchanged.
+This is not a claim to reproduce the current New York Times answer schedule.

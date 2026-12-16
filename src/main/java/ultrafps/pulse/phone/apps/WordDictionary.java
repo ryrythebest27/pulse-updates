@@ -4,12 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 
-/** Public-domain guess dictionary; daily answers are a separately curated common-word list. */
+/** Public-domain and MIT-licensed guess dictionaries; daily answers stay separately curated. */
 public final class WordDictionary {
     private static final Set<String> words=new HashSet<>();
     private static final List<String> answers=new ArrayList<>();
     static {
-        try(var input=WordDictionary.class.getResourceAsStream("/assets/pulse/games/words.txt")){
+        for(String file:List.of("words.txt","wordle-guesses.txt"))try(var input=WordDictionary.class.getResourceAsStream("/assets/pulse/games/"+file)){
             if(input==null)throw new IllegalStateException("Word dictionary is missing");
             for(String word:new String(input.readAllBytes(),StandardCharsets.UTF_8).split("\\R"))if(word.matches("[a-z]{5}"))words.add(word);
         }catch(java.io.IOException problem){throw new ExceptionInInitializerError(problem);}

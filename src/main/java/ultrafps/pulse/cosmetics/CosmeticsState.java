@@ -9,6 +9,9 @@ public final class CosmeticsState {
     public ArrayList<Receipt> receipts=new ArrayList<>();
     public String hat="",glasses="",cape="",pet="";
     public boolean showOwn=true,showFriends=true,showPets=true,animations=true;
+    /** Missing older saves retain their previous hide/share preference until explicitly changed. */
+    public Boolean shareOwn;
+    public Boolean sharePet;
     public int petSide=1;
     public boolean own(String id){return owned.contains(id);}
     public String equipped(CosmeticCatalog.Slot slot){return switch(slot){case HAT->hat;case GLASSES->glasses;case CAPE->cape;case PET->pet;};}
@@ -19,6 +22,11 @@ public final class CosmeticsState {
     /** Must be invoked in the same transaction that subtracts the item's catalog price. */
     public boolean purchase(String id,long at){var item=CosmeticCatalog.find(id);if(item==null||owned.contains(id)||at<0||at>4102444800000L)return false;owned.add(id);receipts.add(new Receipt(item,at));return true;}
     public CosmeticsLook look(){return new CosmeticsLook(hat,glasses,cape,showPets?pet:"");}
+    public boolean sharing(){return shareOwn==null?showOwn:shareOwn;}
+    public CosmeticsLook sharedLook(){return !sharing()?CosmeticsLook.EMPTY:new CosmeticsLook(hat,glasses,cape,(sharePet==null?showPets:sharePet)?pet:"");}
+    public void showLocally(boolean value){if(shareOwn==null)shareOwn=sharing();showOwn=value;}
+    public void showPetsLocally(boolean value){if(sharePet==null)sharePet=showPets;showPets=value;}
+    public void share(boolean value){shareOwn=value;sharePet=value;}
     public void validate(){
         if(owned==null||receipts==null||owned.size()>CosmeticCatalog.ITEMS.size()||receipts.size()>CosmeticCatalog.ITEMS.size()||petSide!=1&&petSide!=-1)throw new IllegalArgumentException("Invalid cosmetic save");
         Set<String> items=new HashSet<>(),ids=new HashSet<>();

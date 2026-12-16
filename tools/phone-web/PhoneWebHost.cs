@@ -42,7 +42,12 @@ namespace Pulse.PhoneWeb {
             try{
                 if(args.Length!=3)throw new InvalidDataException("Expected app, isolated profile and lifetime");string app=args[0];WebPolicy.Home(app);int seconds;if(!int.TryParse(args[2],out seconds)||seconds<0||seconds>300)throw new InvalidDataException("Lifetime");string profile=WebPolicy.Profile(args[1],app);
                 SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new PhoneWebHost(app,profile,seconds));return 0;
-            }catch{try{WebWire.Write(Console.OpenStandardOutput(),2,Encoding.UTF8.GetBytes("{\"state\":\"error\",\"code\":\"startup-failed\"}"));}catch{}return 1;}
+            }catch(Exception failure){try{WebWire.Write(Console.OpenStandardOutput(),2,Encoding.UTF8.GetBytes("{\"state\":\"error\",\"code\":\""+FailureCode("startup",failure)+"\"}"));}catch{}return 1;}
+        }
+        private static string FailureCode(string stage,Exception error){
+            for(int i=0;i<5&&error.InnerException!=null;i++)error=error.InnerException;
+            string code=stage+"-"+error.GetType().Name.ToLowerInvariant()+"-"+unchecked((uint)error.HResult).ToString("x8");
+            return code.Length>64?code.Substring(0,64):code;
         }
         private async Task Initialize(){
             try{
@@ -73,7 +78,7 @@ namespace Pulse.PhoneWeb {
                 await core.CallDevToolsProtocolMethodAsync("Browser.setPermission","{\"permission\":{\"name\":\"clipboard-write\"},\"setting\":\"denied\"}");
                 await core.CallDevToolsProtocolMethodAsync("Emulation.setFocusEmulationEnabled","{\"enabled\":true}");
                 ready=true;Status("loading","official-site");core.Navigate(WebPolicy.Home(app));
-            }catch{Status("error","runtime-unavailable-or-policy-failed");Thread.Sleep(150);Close();}
+            }catch(Exception failure){Status("error",FailureCode("runtime",failure));Thread.Sleep(150);Close();}
         }
         private async void FileChooser(object sender,CoreWebView2DevToolsProtocolEventReceivedEventArgs e){
             try{var data=json.DeserializeObject(e.ParameterObjectAsJson) as Dictionary<string,object>;object raw;if(data!=null&&data.TryGetValue("backendNodeId",out raw)&&raw is int&&(int)raw>0)await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles","{\"files\":[],\"backendNodeId\":"+(int)raw+"}");Status("blocked","file-uploads-disabled");}catch{Status("blocked","file-uploads-disabled");}
