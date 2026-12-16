@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "version": "5.31.0",
+  "tag": "v5.31.0",
+  "releaseId": 484132074,
+  "assets": [
+    {
+      "name": "pulse-5.31.0+26.3.jar",
+      "size": 78979893,
+      "sha256": "655c0aef86b993ad6f49dc4ef4e39675bc3fd7b436d6d1e8528e42a5fe5c5f80",
+      "chunks": [
+        "cde4e8b97018d10edc63694bc042f6502d9940ef",
+        "b553e0d9d48f84403d73f902c0a5ec6fcdbc946b",
+        "2e77430830aa9461279313320c116df13a2e95a4",
+        "a9f7714e929474676b62e44e5380e5f08ba6a3e2",
+        "0745a52f198f97a992c1050f11cf360488e8cf13",
+        "98ccf4dd83d8a9856c06b73c1dd0bd8b1517a924",
+        "ec95e1fe6d4657cbe979b365e1673e66839373d5",
+        "8e17ae01aeed010585a0bdc86a7c5b11af17ba00",
+        "b1c5baa1fb6fb24b7606134c8a9491b982083d7b",
+        "b89801dbe745973e92a3823510bbdf830f8751d7",
+        "61c8f9494106ceb496e348bfd2d5d5307c38f70f",
+        "bf17ad33a8b56a3859d20d29948a51a9250c781c",
+        "7ac92349fd66b952e2feb36f9be52c8180445102",
+        "d5c6f7140ddd888dc93d32c426d64fdd2ccbff84",
+        "347dc9532e5f3412cb4fc62035b8e79f683376d4",
+        "255545b45ce2e786ca5719eecbd57e1f73842f9b",
+        "6d712547a98f37392011f7ebc8d8cc99bcd11592",
+        "7da3c0de03eda800adccb1349a11fba946112036",
+        "9ae4b0d9c588d2b642f1c0dcac5f1e06a6e64169",
+        "654e0508eea373665f3bd384e875ab0677165697",
+        "4733ad41a35fdffe09c7c65b400946027c0908bb",
+        "bc0445e10264e4817a45fda83d367fed91df90c9",
+        "7ce15e32cd5cafe180ff9c579aad744b30f364ad",
+        "d61cddf1a3cc6bdd1bbb7259421a826e42955786",
+        "a741005083d2b5eb6c633033f4ccaa34a9380621",
+        "2bab1caaae0d35ffdbf41818f4f5dfc66b14dd37",
+        "9e767b13390b691f03341536c80c97c245d090ec",
+        "bdaba833d14b3908249d811b610287da2304d873",
+        "0a05571fe64c25d9340082755776f351bbcba798",
+        "ec8033ca83c26fad641f7850e7f29835126c5265",
+        "62a247c9c677599e39afed7fc82ea216a40f77d2",
+        "95df50d3a70270f8d9f96fcc12a7ebc642068cb4",
+        "9c7a8937b776762dfd91e63147a7da0efecc39b6",
+        "4790265460d121cbc3cec6144d1c98e42b15bd7f",
+        "7d7bb103dc5a6914a7c7137435e59406199ac50a",
+        "058851769621980559e6adb4233b0450262dc188",
+        "918b33bb1facea3344c21a2dd148949e958a25d4",
+        "eab91647bbdf9e86d1d4d1edcd93e6af32c64a96"
+      ]
+    },
+    {
+      "name": "Pulse-5.31.0-source.zip",
+      "size": 1764921,
+      "sha256": "be5fe7ca9b03dbca73100ef153a9c87a08bd411e975c06cb1c14186b57609092",
+      "chunks": [
+        "3d802843c85e9ce618f2e6674221fd2543effe52"
+      ]
+    },
+    {
+      "name": "stockfish-18-corresponding-source.zip",
+      "size": 76414438,
+      "sha256": "84d71a9c09e9e2742d1e1cff16fd94f3e3fcb351e9a677819ed141fbdb50bd16",
+      "chunks": [
+        "c04c874d3a71925925e621ed573e426193a093a1",
+        "2cf359e5a7704c25d6748a666e1f91a3134f7730",
+        "fab4ea7edadf5feba278ef9debc674ec31b6a8ae",
+        "58e51256a08d5548737092f34b4e94c2937beffe",
+        "73161f321c064667dda0cbeac6b13229ba3a26ed",
+        "3b169a6ca3d65d0fe4b4479c3954be907334bade",
+        "40908c7d738903f8ff9c8127990594d0289a969f",
+        "b246b3caa8506802fa1be4b12598042759ff548f",
+        "86ad40a51b4c4c0b27e9c720a1150079464526b8",
+        "ddf01d5ebb6e1c806942a2f80e5cc72ea632eaad",
+        "f2c5531cf7bfb8be3a168a303f3cf5fdd782ce4a",
+        "4156dca8785a99b8abb2b4ef1355d725ffab04b2",
+        "eab43c7e199c2c196dc81b6fb03a44f6c5197126",
+        "dfb664ab554a3314ca455460851e0d5abf82d8cc",
+        "2d0f4e7f03ab987c722eef4c7a60e789c6be1a5a",
+        "1e60361b845193cb3b7722721af7157a71191448",
+        "ee39959e2fdc01d89b220a3381016970c3bb1f06",
+        "03f89a42d99e88b578c1c3a6590aa52f90d4994c",
+        "73104d3fb88001eed5441e82adbe81aa55e3462b",
+        "ef967af753cfd064541dfc6208934ca78f6babc5",
+        "1f9a32fbf3bd127f7f4adf128158546ad4194c41",
+        "70d197d8b4f4567c965f01565ee779363d7278f2",
+        "10dfedc63f08dceee7caed768c863b8206ecb0db",
+        "eb072806c246d4d9eefd650e1284752640df3581",
+        "cbbea8fd3f22ae2fec7c6b590b1a65ac5a32084b",
+        "3489ac95850cee17797833c6ce7253b6c7339df1",
+        "2136f421c8803adca86b5e9f27407dcc97d0754e",
+        "05214201c8205a7a360e5930ad977a337a23c95b",
+        "b34b297b269259cb2e0a4733f35b79bbec444c72",
+        "202a56f60f52c31f68f964c823cf110cfce8a153",
+        "74b1f919a3bafd4435d516167ae109038aa973ba",
+        "211b0802898487ddfb11db3fa6ef74b1b7c365c5",
+        "5a00dcd03d7d58a8fee832389e91394e96476191",
+        "72866481f86c64381a48c6d2ca40d2638923119a",
+        "a82600e917a87480dae2dfe41c491d65fa366b44",
+        "560191267729e2c69fcde407fd7efc93e402f80e",
+        "8b91a89254d5d0fa9ed5eae76a09c8efaa61f1d8"
+      ]
+    },
+    {
+      "name": "pulse-5.31.0-update.json",
+      "size": 1380,
+      "sha256": "26eb0b43ddf326862d5d94a9d0c88e4dc9ba3041e29be0794ab42da1d22e315a",
+      "chunks": [
+        "f1576e8d06ff617ac26538fd486ce535278b3bed"
+      ]
+    }
+  ]
+}
