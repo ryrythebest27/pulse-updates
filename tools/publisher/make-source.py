@@ -25,7 +25,7 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
              'Pulse-5.33.2-RELEASE.md', 'Pulse-5.33.2-GAMES.md', 'Pulse-5.33.2-SECURITY.md',
-             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
+             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
 Build on Windows with Java 25, Minecraft 26.3 and its Fabric libraries, ECJ, MixinExtras,
@@ -41,7 +41,7 @@ For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from i
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
 the three required Microsoft DLL hashes and compiles only the four listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone538/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone539/web-build (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
 per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.

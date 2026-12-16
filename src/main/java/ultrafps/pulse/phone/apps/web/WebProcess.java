@@ -43,6 +43,7 @@ public final class WebProcess implements AutoCloseable {
     public void text(String text){if(text==null||text.length()>256||text.chars().anyMatch(c->c<32||c==127))return;JsonObject o=WebProtocol.command("text");o.addProperty("text",text);send(o);}
     public void key(String key){JsonObject o=WebProtocol.command("key");o.addProperty("key",key);send(o);}
     public void route(String route){JsonObject o=WebProtocol.command("route");o.addProperty("route",route);send(o);}
+    public void view(String view){if(view==null||!Set.of("phone","full").contains(view))throw new IllegalArgumentException("Browser view");JsonObject o=WebProtocol.command("view");o.addProperty("text",view);send(o);}
     public void search(String text){if(text==null)return;String query=text.strip();if(query.isEmpty()||query.length()>96||query.codePoints().anyMatch(c->Character.isISOControl(c)||c>=0xd800&&c<=0xdfff))return;JsonObject o=WebProtocol.command("search");o.addProperty("text",query);send(o);}
     public void mute(boolean mute){JsonObject o=WebProtocol.command("mute");o.addProperty("value",mute);send(o);}
     public void reload(){send(WebProtocol.command("reload"));}

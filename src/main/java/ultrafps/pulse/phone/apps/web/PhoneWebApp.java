@@ -26,6 +26,7 @@ public abstract class PhoneWebApp extends GameApp {
     private final TextField search=new TextField(false);
     private volatile String searchQuery="";
     private boolean moreOpen;
+    private volatile boolean fullSite;
     private volatile boolean muted=true;
     private long sequence,frameAt;
     private double pointerX=140,pointerY=300,downX,downY,lastDragY;
@@ -49,7 +50,7 @@ public abstract class PhoneWebApp extends GameApp {
             boolean discard;
             synchronized(this){discard=ticket!=generation||!active;if(!discard){browser=opened;error=problem;}starting=false;}
             if(discard){if(opened!=null)opened.close();return;}
-            if(opened!=null){opened.mute(muted);if(!searchQuery.isEmpty())opened.search(searchQuery);else if(!route.equals("home"))opened.route(route);}
+            if(opened!=null){opened.mute(muted);if(app.equals("tiktok")&&fullSite&&searchQuery.isEmpty())opened.view("full");if(!searchQuery.isEmpty())opened.search(searchQuery);else if(!route.equals("home"))opened.route(route);}
         });
     }
     private void stop(){generation++;WebProcess old=browser;browser=null;if(old!=null)IO.execute(old::close);}
@@ -57,7 +58,7 @@ public abstract class PhoneWebApp extends GameApp {
     @Override public void tick(){
         if(!active)return;
         if(!PhoneState.isOpen()){stop();return;}
-        WebProcess b=browser;if(b!=null){if(b.sequence()!=sequence){sequence=b.sequence();frameAt=System.currentTimeMillis();}if(!b.alive()){error=explain(b.code());stop();}}
+        WebProcess b=browser;if(b!=null){if(b.code().equals("official-full"))fullSite=true;else if(b.code().equals("official-phone"))fullSite=false;if(b.sequence()!=sequence){sequence=b.sequence();frameAt=System.currentTimeMillis();}if(!b.alive()){error=explain(b.code());stop();}}
         else if(!starting&&error.isEmpty())start();
     }
     @Override public boolean animating(){return active&&(super.animating()||search.focused()||moreOpen||starting||browser!=null&&System.currentTimeMillis()-frameAt<400);}
@@ -70,8 +71,10 @@ public abstract class PhoneWebApp extends GameApp {
     private void route(String next){route=next;searchQuery="";search.set("");if(search.focused())PhoneOS.get().focus=null;moreOpen=false;WebProcess b=browser;if(b!=null)b.route(next);}
     private void submitSearch(String text){
         String query=text.codePoints().filter(c->!Character.isISOControl(c)&&!(c>=0xd800&&c<=0xdfff)).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString().strip();
-        if(!app.equals("tiktok")||query.isEmpty()||query.length()>96)return;search.set(query);searchQuery=query;moreOpen=false;PhoneOS.get().focus=null;WebProcess b=browser;if(b!=null)b.search(query);else if(!starting)retry();
+        if(!app.equals("tiktok")||query.isEmpty()||query.length()>96)return;search.set(query);searchQuery=query;fullSite=true;moreOpen=false;PhoneOS.get().focus=null;WebProcess b=browser;if(b!=null)b.search(query);else if(!starting)retry();
     }
+    private void view(boolean full){fullSite=full;moreOpen=false;if(search.focused())PhoneOS.get().focus=null;if(!full){route="home";searchQuery="";search.set("");}WebProcess b=browser;if(b!=null)b.view(full?"full":"phone");else if(!starting)retry();}
+    private void openSite(boolean create){moreOpen=false;try{fr.zeffut.mcphone.compat.Sys.openUri(create?TikTokSiteLinks.upload():TikTokSiteLinks.page(searchQuery));}catch(RuntimeException failure){error="TikTok could not open in your browser.";}}
     private void retry(){error="";WebProcess b=browser;if(b!=null)b.reload();else start();}
     @Override public void render(Graphics2D g,Ctx c){
         AppPaint.bg(g);header(g,c,label(),null,null);
@@ -104,10 +107,13 @@ public abstract class PhoneWebApp extends GameApp {
             if(!error.isEmpty())pill(g,c,"Try again",18,440,244,35,Ui.ACCENT,Color.WHITE,this::retry);
         }
         if(app.equals("tiktok")&&moreOpen){
-            c.button(0,74,280,506,()->moreOpen=false);Ui.fill(g,Ui.card(),137,75,135,112,12);
-            pill(g,c,"For You",145,83,119,27,Ui.card2(),Ui.text(),()->route("home"));
-            pill(g,c,"Back",145,118,119,27,Ui.card2(),Ui.text(),()->{moreOpen=false;if(browser!=null)browser.back();});
-            pill(g,c,"Reload",145,153,119,27,Ui.card2(),Ui.text(),()->{moreOpen=false;retry();});
+            c.button(0,74,280,506,()->moreOpen=false);Ui.fill(g,Ui.card(),88,75,184,222,12);
+            pill(g,c,"Phone feed",96,83,168,27,!fullSite?Ui.ACCENT:Ui.card2(),!fullSite?Color.WHITE:Ui.text(),()->view(false));
+            pill(g,c,"Full website",96,118,168,27,fullSite?Ui.ACCENT:Ui.card2(),fullSite?Color.WHITE:Ui.text(),()->view(true));
+            pill(g,c,"Open in browser",96,153,168,27,Ui.card2(),Ui.text(),()->openSite(false));
+            pill(g,c,"Create / upload ↗",96,188,168,27,Ui.card2(),Ui.text(),()->openSite(true));
+            pill(g,c,"Back",96,223,168,27,Ui.card2(),Ui.text(),()->{moreOpen=false;if(browser!=null)browser.back();});
+            pill(g,c,"Reload",96,258,168,27,Ui.card2(),Ui.text(),()->{moreOpen=false;retry();});
         }
     }
     private static int pixelX(double x){return Math.clamp((int)Math.round(x*2),0,WebProtocol.WIDTH-1);}

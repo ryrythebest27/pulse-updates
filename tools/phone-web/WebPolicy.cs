@@ -25,6 +25,8 @@ namespace Pulse.PhoneWeb {
             string term=query.Trim();if(term.Length==0)throw new InvalidDataException("Empty search text");
             return "https://www.tiktok.com/search?q="+Uri.EscapeDataString(term);
         }
+        internal static double ViewZoom(string app,string view){if(app!="tiktok")throw new InvalidDataException("View unavailable for this app");if(view=="phone")return 1.25;if(view=="full")return 1.0;throw new InvalidDataException("Unknown website view");}
+        internal static string ViewTarget(string app,string view,string current){ViewZoom(app,view);return view=="phone"||!TopLevel(app,current)?Home(app):current;}
         internal static bool PublicAddress(IPAddress address) {
             if(IPAddress.IsLoopback(address))return false;
             if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();

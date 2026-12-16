@@ -35,6 +35,7 @@ public final class PhoneGameServices {
         ultrafps.pulse.phone.apps.rhythm.RhythmFriends.tick();
         ultrafps.pulse.phone.apps.geo.GeoFriends.tick();
         ultrafps.pulse.phone.apps.party.PartyClient.tick();
+        ultrafps.pulse.phone.spotify.SpotifyContacts.tick();
         ultrafps.pulse.cosmetics.CosmeticsClient.tick(mc);
         PhoneSocialHooks.tick(mc);
         ultrafps.pulse.ascension.FriendBadges.tick(mc);PhoneGameStore.tick();

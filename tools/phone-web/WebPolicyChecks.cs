@@ -9,6 +9,19 @@ namespace Pulse.PhoneWeb {
         private static void Check(bool value,string label){if(!value)throw new Exception(label);checks++;}
         private static void Reject(Action action,string label){bool failed=false;try{action();}catch{failed=true;}Check(failed,label);}
         private static WebCommand SearchCommand(string text){return WebCommand.Parse(Encoding.UTF8.GetBytes(text));}
+        private static void ViewChecks(){
+            Check(WebPolicy.ViewZoom("tiktok","phone")==1.25&&WebPolicy.ViewZoom("tiktok","full")==1.0,"Phone and full website use their bounded readable zooms");
+            string current="https://www.tiktok.com/search?q=minecraft";
+            Check(WebPolicy.ViewTarget("tiktok","full",current)==current,"Full website preserves current official search");
+            Check(WebPolicy.ViewTarget("tiktok","full","https://www.tiktok.com/@example")=="https://www.tiktok.com/@example","Full website preserves an official profile page");
+            Check(WebPolicy.ViewTarget("tiktok","phone",current)==WebPolicy.Home("tiktok"),"Phone feed returns to the fixed official feed");
+            foreach(string value in new[]{null,"","about:blank","https://evil.example/","https://www.tiktok.com.evil.example/","https://www.tiktok.com:444/","https://user:secret@www.tiktok.com/","file:///C:/secret","javascript:alert(1)"})Check(WebPolicy.ViewTarget("tiktok","full",value)==WebPolicy.Home("tiktok"),"View fallback cannot leave official navigation policy");
+            foreach(string view in new[]{null,"","desktop","FULL","phone ","https://www.tiktok.com/"})Reject(()=>WebPolicy.ViewZoom("tiktok",view),"Unknown view enum rejected");
+            foreach(string app in new[]{"krillion","unknown",null})Reject(()=>WebPolicy.ViewTarget(app,"full",current),"Another app cannot select TikTok presentation");
+            foreach(string view in new[]{"phone","full"})Check(SearchCommand("{\"cmd\":\"view\",\"text\":\""+view+"\"}").Text==view,"Fixed view IPC parses");
+            foreach(string command in new[]{"{\"cmd\":\"view\"}","{\"cmd\":\"view\",\"text\":null}","{\"cmd\":\"view\",\"text\":true}","{\"cmd\":\"view\",\"text\":\"desktop\"}","{\"cmd\":\"view\",\"text\":\"full\",\"url\":\"https://evil.example/\"}","{\"cmd\":\"view\",\"text\":\"phone\",\"text\":\"full\"}"})Reject(()=>SearchCommand(command),"Malformed view IPC rejected");
+            Check(WebPolicy.ZoomFor("krillion")==1.75&&WebPolicy.Route("krillion","party")=="https://krillion.io/party","Krillion presentation and fixed routes stay unchanged");
+        }
         private static void SearchChecks(){
             const string prefix="https://www.tiktok.com/search?q=";
             Check(WebPolicy.Search("tiktok","redstone builds")==prefix+"redstone%20builds","Search spaces use one encoded term");
@@ -43,6 +56,7 @@ namespace Pulse.PhoneWeb {
         }
         public static int Main(string[] args){
             SearchChecks();
+            ViewChecks();
             foreach(string address in new[]{"127.0.0.1","0.0.0.0","10.1.2.3","172.16.0.1","172.31.255.1","192.168.1.1","169.254.169.254","100.64.0.1","224.0.0.1","255.255.255.255","::1","::","fc00::1","fe80::1","::ffff:127.0.0.1"})Check(!WebPolicy.PublicAddress(IPAddress.Parse(address)),"Private address rejected");
             foreach(string address in new[]{"8.8.8.8","1.1.1.1","2606:4700:4700::1111"})Check(WebPolicy.PublicAddress(IPAddress.Parse(address)),"Public address accepted");
             foreach(string url in new[]{"file:///C:/secret","http://krillion.io/","https://localhost/","https://local/","https://pc.local/","https://pc.internal/","https://192.168.1.2/","https://127.1/","https://[::1]/","https://user:secret@krillion.io/","https://krillion.io:444/","javascript:alert(1)","data:text/html,x","ms-settings:privacy"})Check(!WebPolicy.PublicHttps(url),"Unsafe URL rejected");

@@ -21,4 +21,4 @@ jobs:
       - name: Reassemble and verify public release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/publisher/upload_release.py release-uploads/v5.33.5.json
+        run: python3 tools/publisher/upload_release.py release-uploads/v5.33.6.json

@@ -26,5 +26,5 @@ public final class WebProtocol {
     public static void write(DataOutputStream out,JsonObject command)throws IOException {
         byte[] bytes=command.toString().getBytes(StandardCharsets.UTF_8);if(bytes.length<1||bytes.length>MAX_COMMAND)throw new IOException("Browser command size");out.writeInt(bytes.length);out.write(bytes);out.flush();
     }
-    public static JsonObject command(String name){if(!Set.of("ping","quit","back","reload","route","search","mute","text","key","click","wheel").contains(name))throw new IllegalArgumentException("Browser command");JsonObject o=new JsonObject();o.addProperty("cmd",name);return o;}
+    public static JsonObject command(String name){if(!Set.of("ping","quit","back","reload","route","search","view","mute","text","key","click","wheel").contains(name))throw new IllegalArgumentException("Browser command");JsonObject o=new JsonObject();o.addProperty("cmd",name);return o;}
 }

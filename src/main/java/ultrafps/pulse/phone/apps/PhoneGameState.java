@@ -26,6 +26,7 @@ public final class PhoneGameState {
     public ultrafps.pulse.cosmetics.CosmeticsState cosmetics=new ultrafps.pulse.cosmetics.CosmeticsState();
     public ultrafps.pulse.phone.apps.geo.GeoState geo=new ultrafps.pulse.phone.apps.geo.GeoState();
     public ultrafps.pulse.phone.apps.party.PartyState party=new ultrafps.pulse.phone.apps.party.PartyState();
+    public ultrafps.pulse.phone.spotify.SpotifyState spotify=new ultrafps.pulse.phone.spotify.SpotifyState();
     public boolean networkEnabled=true;
     public java.util.TreeSet<String> socialBlocked=new java.util.TreeSet<>();
     public com.google.gson.JsonObject poker,pokerInvite;
@@ -40,6 +41,7 @@ public final class PhoneGameState {
         blockymon.validate();bedDefense.validate();autoPets.validate();
         if(rhythm==null||cosmetics==null)throw new IllegalArgumentException("Missing rhythm or cosmetic save");rhythm.validate();cosmetics.validate();
         if(geo==null||party==null)throw new IllegalArgumentException("Missing expedition or party save");geo.validate();party.validate();
+        if(spotify==null)throw new IllegalArgumentException("Missing Spotify invitation save");spotify.validate();
         if(socialBlocked==null||socialBlocked.size()>128)throw new IllegalArgumentException("Invalid blocked-player list");
         for(String id:socialBlocked)if(id==null||!java.util.UUID.fromString(id).toString().equals(id))throw new IllegalArgumentException("Invalid blocked player");
         if(friendBoards==null)throw new IllegalArgumentException("Missing contact game save");friendBoards.validate();
