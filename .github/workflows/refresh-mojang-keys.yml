@@ -1,0 +1,46 @@
+name: Refresh public Mojang issuer keys
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/refresh-mojang-keys.yml'
+      - 'tools/relay/update-public-keys.mjs'
+      - 'relay/src/trust-snapshot.mjs'
+      - 'relay/src/protocol.mjs'
+      - 'relay/test/trust-snapshot.test.mjs'
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: public-mojang-issuer-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'ryrythebest27/pulse-updates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Verify runtime and refresh the fixed public registry
+        run: |
+          node --version
+          node tools/relay/update-public-keys.mjs
+          node --test relay/test/trust-snapshot.test.mjs
+      - name: Commit only the dated public-key snapshot
+        run: |
+          git add -- relay/mojang-player-keys.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh public Mojang issuer snapshot'
+          git push origin HEAD:main
