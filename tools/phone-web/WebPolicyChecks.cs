@@ -13,6 +13,18 @@ namespace Pulse.PhoneWeb {
             foreach(string address in new[]{"8.8.8.8","1.1.1.1","2606:4700:4700::1111"})Check(WebPolicy.PublicAddress(IPAddress.Parse(address)),"Public address accepted");
             foreach(string url in new[]{"file:///C:/secret","http://krillion.io/","https://localhost/","https://local/","https://pc.local/","https://pc.internal/","https://192.168.1.2/","https://127.1/","https://[::1]/","https://user:secret@krillion.io/","https://krillion.io:444/","javascript:alert(1)","data:text/html,x","ms-settings:privacy"})Check(!WebPolicy.PublicHttps(url),"Unsafe URL rejected");
             Check(WebPolicy.TopLevel("tiktok","https://www.tiktok.com/explore"),"Official TikTok accepted");Check(WebPolicy.TopLevel("krillion","https://krillion.io/party"),"Official Puffer Party accepted");
+            var feed=WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"route\",\"route\":\"home\"}"));
+            string landing=WebPolicy.Route("tiktok",feed.Text);var feedUri=new Uri(landing);
+            Check(feed.Name=="route"&&feed.Text=="home","Existing fixed home command drives Feed navigation");
+            Check(feedUri.AbsolutePath=="/foryou"&&feedUri.Host=="www.tiktok.com","Feed entry requests the video feed rather than an informational root redirect");
+            Check(feedUri.Scheme=="https"&&feedUri.IsDefaultPort&&feedUri.UserInfo.Length==0&&feedUri.Query.Length==0&&feedUri.Fragment.Length==0&&WebPolicy.TopLevel("tiktok",landing),"Feed target stays on fixed credential-free official HTTPS");
+            Check(WebPolicy.Home("tiktok")==landing,"Startup and the Feed recovery button use the same target");
+            Check(WebPolicy.Route("krillion","home")==WebPolicy.Home("krillion"),"Other app home routing is unchanged");
+            Check(WebPolicy.TopLevel("tiktok","https://www.tiktok.com/about"),"Official information pages are still legal ordinary navigation");
+            Reject(()=>WebPolicy.Route("tiktok","party"),"Feed command cannot cross into another app route");
+            Reject(()=>WebPolicy.Route("tiktok","https://www.tiktok.com/about"),"Received routes cannot supply arbitrary official URLs");
+            Reject(()=>WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"route\",\"route\":\"about\"}")),"About is not an injected fixed command");
+            Reject(()=>WebPolicy.Home("unknown"),"Unknown apps cannot select a home URL");
             foreach(string url in new[]{"https://krillion.io.evil.example/","https://evil.example/?site=krillion.io","https://www.tiktok.com.evil.example/","https://accounts.google.com/","https://shop.krillion.io/"})Check(!WebPolicy.TopLevel("krillion",url)&&!WebPolicy.TopLevel("tiktok",url),"External navigation rejected");
             Check(WebPolicy.Route("krillion","party")=="https://krillion.io/party","Fixed route selected");Reject(()=>WebPolicy.Route("tiktok","party"),"Cross-app route rejected");Reject(()=>WebPolicy.Route("krillion","https://evil.example/"),"Arbitrary URL command rejected");
             foreach(string command in new[]{"{\"cmd\":\"ping\"}","{\"cmd\":\"click\",\"x\":5,\"y\":8}","{\"cmd\":\"wheel\",\"x\":0,\"y\":935,\"delta\":-500}","{\"cmd\":\"text\",\"text\":\"hello \\u2764\"}","{\"cmd\":\"key\",\"key\":\"BACKSPACE\"}","{\"cmd\":\"mute\",\"value\":true}","{\"cmd\":\"route\",\"route\":\"party\"}"})Check(WebCommand.Parse(Encoding.UTF8.GetBytes(command))!=null,"Fixed command parses");

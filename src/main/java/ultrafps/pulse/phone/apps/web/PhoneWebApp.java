@@ -73,7 +73,7 @@ public abstract class PhoneWebApp extends GameApp {
             pill(g,c,"Daily",10,79,62,26,route.equals("home")?Ui.ACCENT:Ui.card2(),route.equals("home")?Color.WHITE:Ui.text(),()->route("home"));
             pill(g,c,"Party",79,79,62,26,route.equals("party")?Ui.ACCENT:Ui.card2(),route.equals("party")?Color.WHITE:Ui.text(),()->route("party"));
         }else{
-            pill(g,c,"Home",10,79,62,26,Ui.card2(),Ui.text(),()->route("home"));
+            pill(g,c,"Feed",10,79,62,26,Ui.card2(),Ui.text(),()->route("home"));
             pill(g,c,"Back",79,79,62,26,Ui.card2(),Ui.text(),()->{if(browser!=null)browser.back();});
         }
         pill(g,c,"Reload",148,79,61,26,Ui.card2(),Ui.text(),this::retry);
