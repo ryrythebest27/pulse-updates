@@ -8,11 +8,45 @@ namespace Pulse.PhoneWeb {
         private static int checks;
         private static void Check(bool value,string label){if(!value)throw new Exception(label);checks++;}
         private static void Reject(Action action,string label){bool failed=false;try{action();}catch{failed=true;}Check(failed,label);}
+        private static WebCommand SearchCommand(string text){return WebCommand.Parse(Encoding.UTF8.GetBytes(text));}
+        private static void SearchChecks(){
+            const string prefix="https://www.tiktok.com/search?q=";
+            Check(WebPolicy.Search("tiktok","redstone builds")==prefix+"redstone%20builds","Search spaces use one encoded term");
+            Check(WebPolicy.Search("tiktok","  redstone  ")==prefix+"redstone","Search trims normal surrounding whitespace");
+            Check(WebPolicy.Search("tiktok","a&b?x=1#frag+20%")==prefix+"a%26b%3Fx%3D1%23frag%2B20%25","Search separators cannot inject a second parameter or fragment");
+            Check(WebPolicy.Search("tiktok","caf\u00e9 \u96ea \ud83d\udc8e")==prefix+"caf%C3%A9%20%E9%9B%AA%20%F0%9F%92%8E","Search Unicode is escaped as UTF8 including supplementary characters");
+            string enteredUrl="https://evil.example/a?q=x&next=https://other.example/#frag";
+            var target=new Uri(WebPolicy.Search("tiktok",enteredUrl));
+            Check(target.Scheme=="https"&&target.Host=="www.tiktok.com"&&target.AbsolutePath=="/search"&&target.IsDefaultPort&&target.UserInfo.Length==0&&target.Fragment.Length==0,"A URL entered as a term keeps the fixed official target");
+            Check(target.Query.StartsWith("?q=")&&Uri.UnescapeDataString(target.Query.Substring(3))==enteredUrl&&WebPolicy.TopLevel("tiktok",target.AbsoluteUri),"Normal URL searches are encoded terms rather than forbidden or navigated");
+            string injection="\"</script><script>alert(1)</script>";
+            Check(WebPolicy.Search("tiktok",injection)==prefix+Uri.EscapeDataString(injection)&&!WebPolicy.Search("tiktok",injection).Contains("<"),"Markup is encoded into the term without interpretation");
+            Check(WebPolicy.Search("tiktok",new string('a',96))==prefix+new string('a',96),"Exactly96UTF16 units accepted");
+            Check(WebPolicy.Search("tiktok",new string('a',94)+"\ud83d\udc8e").EndsWith("%F0%9F%92%8E"),"A complete surrogate pair fits the96unit boundary");
+            foreach(string app in new[]{"krillion","unknown","TikTok","",null})Reject(()=>WebPolicy.Search(app,"redstone"),"Search rejects cross/unknown apps");
+            foreach(string term in new[]{null,""," ","\u2003\u2003",new string('a',97),new string('a',95)+"\ud83d\udc8e","\ud800","\udc00","\ud800x","\ud800\ud800","x\udc00"})Reject(()=>WebPolicy.Search("tiktok",term),"Search rejects empty/oversized/incomplete Unicode");
+            foreach(char control in new[]{'\0','\t','\r','\n','\u007f','\u0085','\u009f'})Reject(()=>WebPolicy.Search("tiktok","x"+control+"y"),"Search rejects controls before trimming");
+            var parsed=SearchCommand("{\"cmd\":\"search\",\"text\":\"  redstone \\u96ea  \"}");
+            Check(parsed.Name=="search"&&WebPolicy.Search("tiktok",parsed.Text)==prefix+"redstone%20%E9%9B%AA","Fixed search IPC reaches the encoded official route");
+            Check(SearchCommand("{\"cmd\":\"search\",\"text\":\""+new string('a',96)+"\"}").Text.Length==96,"Search IPC accepts exact96unit bound");
+            Check(SearchCommand("{\"cmd\":\"search\",\"text\":\"\\ud83d\\udc8e\"}").Text=="\ud83d\udc8e","Search IPC retains valid supplementary Unicode");
+            Check(WebPolicy.Search("tiktok",SearchCommand("{\"cmd\":\"search\",\"text\":\"\\\\ud800\"}").Text)==prefix+"%5Cud800","Literal escaped backslash plus u is normal searchable text");
+            Check(WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"text\",\"text\":\"\\ud800\"}"))!=null,"Ordinary text parser normalization is unchanged by strict search validation");
+            foreach(string command in new[]{"{\"cmd\":\"search\"}","{\"cmd\":\"search\",\"text\":\"\"}","{\"cmd\":\"search\",\"text\":\" \"}","{\"cmd\":\"search\",\"text\":null}","{\"cmd\":\"search\",\"text\":5}","{\"cmd\":\"search\",\"text\":{\"nested\":1}}","{\"cmd\":\"search\",\"text\":\"x\",\"url\":\"https://evil.example/\"}","{\"cmd\":\"search\",\"text\":\"x\",\"text\":\"y\"}","{\"cmd\":\"search\",\"cmd\":\"route\",\"text\":\"x\"}","{\"cmd\":\"search\",\"te\\u0078t\":\"x\"}","{\"cmd\":\"search\",\"text\":\"\\nredstone\"}","{\"cmd\":\"search\",\"text\":\"\\u0000\"}","{\"cmd\":\"search\",\"text\":\"\\ud800\"}","{\"cmd\":\"search\",\"text\":\"\\udc00\"}","{\"cmd\":\"search\",\"text\":\"\\ud800x\"}","{\"cmd\":\"search\",\"text\":\""+new string('a',97)+"\"}"})Reject(()=>SearchCommand(command),"Malformed search IPC rejected: "+command);
+            Check(WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"text\",\"text\":\""+new string('a',256)+"\"}")).Text.Length==256,"Ordinary text retains its256unit bound");
+            Check(WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"route\",\"route\":\"party\"}")).Text=="party","Ordinary fixed routes unchanged");
+            using(var packet=new MemoryStream()){
+                byte[] body=Encoding.UTF8.GetBytes("{\"cmd\":\"search\",\"text\":\"snow & builds\"}");
+                packet.WriteByte(0);packet.WriteByte(0);packet.WriteByte((byte)(body.Length>>8));packet.WriteByte((byte)body.Length);packet.Write(body,0,body.Length);packet.Position=0;
+                Check(WebPolicy.Search("tiktok",WebCommand.Parse(WebWire.Read(packet)).Text)==prefix+"snow%20%26%20builds","Real length-framed search IPC has exact encoded output");
+            }
+        }
         public static int Main(string[] args){
+            SearchChecks();
             foreach(string address in new[]{"127.0.0.1","0.0.0.0","10.1.2.3","172.16.0.1","172.31.255.1","192.168.1.1","169.254.169.254","100.64.0.1","224.0.0.1","255.255.255.255","::1","::","fc00::1","fe80::1","::ffff:127.0.0.1"})Check(!WebPolicy.PublicAddress(IPAddress.Parse(address)),"Private address rejected");
             foreach(string address in new[]{"8.8.8.8","1.1.1.1","2606:4700:4700::1111"})Check(WebPolicy.PublicAddress(IPAddress.Parse(address)),"Public address accepted");
             foreach(string url in new[]{"file:///C:/secret","http://krillion.io/","https://localhost/","https://local/","https://pc.local/","https://pc.internal/","https://192.168.1.2/","https://127.1/","https://[::1]/","https://user:secret@krillion.io/","https://krillion.io:444/","javascript:alert(1)","data:text/html,x","ms-settings:privacy"})Check(!WebPolicy.PublicHttps(url),"Unsafe URL rejected");
-            Check(WebPolicy.ZoomFor("tiktok")==1.0,"TikTok fits full host width");Check(WebPolicy.ZoomFor("krillion")==1.75,"Krillion keeps existing zoom");Reject(()=>WebPolicy.ZoomFor("unknown"),"Unknown app cannot select a presentation mode");
+            Check(WebPolicy.ZoomFor("tiktok")==1.25,"TikTok fits full host width");Check(WebPolicy.ZoomFor("krillion")==1.75,"Krillion keeps existing zoom");Reject(()=>WebPolicy.ZoomFor("unknown"),"Unknown app cannot select a presentation mode");
             Check(WebPolicy.TopLevel("tiktok","https://www.tiktok.com/explore"),"Official TikTok accepted");Check(WebPolicy.TopLevel("krillion","https://krillion.io/party"),"Official Puffer Party accepted");
             var feed=WebCommand.Parse(Encoding.UTF8.GetBytes("{\"cmd\":\"route\",\"route\":\"home\"}"));
             string landing=WebPolicy.Route("tiktok",feed.Text);var feedUri=new Uri(landing);

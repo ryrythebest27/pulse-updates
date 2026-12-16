@@ -28,11 +28,31 @@ namespace Pulse.PhoneWeb {
                 case "click":Keys(fields,"cmd","x","y");command.X=Integer(fields,"x",0,WebPolicy.Width-1);command.Y=Integer(fields,"y",0,WebPolicy.Height-1);break;
                 case "wheel":Keys(fields,"cmd","x","y","delta");command.X=Integer(fields,"x",0,WebPolicy.Width-1);command.Y=Integer(fields,"y",0,WebPolicy.Height-1);command.Delta=Integer(fields,"delta",-936,936);break;
                 case "text":Keys(fields,"cmd","text");command.Text=String(fields,"text",256);foreach(char c in command.Text)if(c<32||c==127)throw new InvalidDataException("Control text");break;
+                case "search":Keys(fields,"cmd","text");SearchEscapes(text);command.Text=String(fields,"text",96);WebPolicy.Search("tiktok",command.Text);break;
                 case "key":Keys(fields,"cmd","key");command.Text=String(fields,"key",16);if(!new HashSet<string>{"ENTER","TAB","ESCAPE","BACKSPACE","DELETE","LEFT","RIGHT","UP","DOWN","HOME","END","PAGEUP","PAGEDOWN","SELECTALL"}.Contains(command.Text))throw new InvalidDataException("Unsupported key");break;
                 case "route":Keys(fields,"cmd","route");command.Text=String(fields,"route",16);if(command.Text!="home"&&command.Text!="party")throw new InvalidDataException("Unsupported route");break;
                 case "mute":Keys(fields,"cmd","value");if(!(fields["value"] is bool))throw new InvalidDataException("Mute boolean");command.Value=(bool)fields["value"];break;
                 default:throw new InvalidDataException("Unsupported command");
             }return command;
+        }
+        // The framework JSON parser replaces lone escaped surrogates. Check the
+        // original search JSON before that replacement can hide malformed text.
+        // An escaped backslash is skipped, so a literal "\\ud800" is still legal.
+        private static void SearchEscapes(string source){
+            for(int i=0;i<source.Length;i++){
+                if(source[i]!='\\')continue;
+                if(++i>=source.Length)throw new InvalidDataException("Search escape");
+                if(source[i]!='u')continue;
+                int unit=UnicodeUnit(source,i+1);i+=4;
+                if(unit>=0xd800&&unit<=0xdbff){
+                    if(i+6>=source.Length||source[i+1]!='\\'||source[i+2]!='u')throw new InvalidDataException("Search Unicode escape");
+                    int low=UnicodeUnit(source,i+3);if(low<0xdc00||low>0xdfff)throw new InvalidDataException("Search Unicode escape");i+=6;
+                }else if(unit>=0xdc00&&unit<=0xdfff)throw new InvalidDataException("Search Unicode escape");
+            }
+        }
+        private static int UnicodeUnit(string source,int start){
+            if(start+4>source.Length)throw new InvalidDataException("Search Unicode escape");int value=0;
+            for(int at=start;at<start+4;at++){char c=source[at];int digit=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:-1;if(digit<0)throw new InvalidDataException("Search Unicode escape");value=(value<<4)|digit;}return value;
         }
         private static void Keys(Dictionary<string,object> f,params string[] names){if(f.Count!=names.Length)throw new InvalidDataException("Unexpected command fields");foreach(string n in names)if(!f.ContainsKey(n))throw new InvalidDataException("Missing command field");}
         private static int Integer(Dictionary<string,object> f,string n,int min,int max){if(!(f[n] is int))throw new InvalidDataException("Expected integer");int v=(int)f[n];if(v<min||v>max)throw new InvalidDataException("Integer bounds");return v;}

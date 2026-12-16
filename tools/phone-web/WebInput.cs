@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
+using System.Runtime.ExceptionServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
@@ -9,6 +12,37 @@ namespace Pulse.PhoneWeb {
     /** The only CDP input methods. Callers cannot supply a method, selector, script or URL. */
     internal static class WebInput {
         private static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=WebPolicy.MaxCommand,RecursionLimit=4};
+        /** One bounded mobile gesture. It never injects a script or changes page media. */
+        internal static Task Swipe(CoreWebView2 core,WebCommand command,double zoom){return SwipeCancelable(core,command,zoom,CancellationToken.None);}
+        private static double[] SwipePath(int delta,double zoom){
+            if(double.IsNaN(zoom)||double.IsInfinity(zoom)||zoom<0.5||zoom>3.0)throw new InvalidDataException("Browser zoom out of bounds");
+            double height=WebPolicy.Height/zoom,travel=Math.Max(height*.25,Math.Min(height*.60,Math.Abs((double)delta)/zoom));
+            double start=height*(delta>0?.74:.26),end=Math.Max(height*.12,Math.Min(height*.88,start+(delta>0?-travel:travel)));
+            return new[]{WebPolicy.Width/zoom*.5,start,end};
+        }
+        // Cancellation is also used by the local cleanup proof. A closing view
+        // can reject the final end event; the original failure is preserved.
+        internal static async Task SwipeCancelable(CoreWebView2 core,WebCommand command,double zoom,CancellationToken cancellation){
+            if(command==null||command.Name!="wheel")throw new InvalidDataException("Expected wheel gesture");
+            double[] path=SwipePath(command.Delta,zoom);if(command.Delta==0)return;
+            if(core==null)throw new ArgumentNullException("core");cancellation.ThrowIfCancellationRequested();
+            Exception failure=null;bool touched=false;var clock=Stopwatch.StartNew();
+            try{
+                touched=true;await Touch(core,"touchStart",path[0],path[1],true);
+                for(int step=1;step<=8;step++){
+                    int rest=step*16-(int)clock.ElapsedMilliseconds;if(rest>0)await Task.Delay(rest,cancellation);cancellation.ThrowIfCancellationRequested();
+                    double t=step/8.0;t=t*t*(3-2*t);await Touch(core,"touchMove",path[0],path[1]+(path[2]-path[1])*t,true);
+                }
+            }catch(Exception error){failure=error;}
+            // C#5 has no await-in-finally. This unconditional cleanup is its
+            // asynchronous equivalent, including canceled/failing movement.
+            if(touched)try{await Touch(core,"touchEnd",0,0,false);}catch(Exception error){if(failure==null)failure=error;}
+            if(failure!=null)ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        private static Task<string> Touch(CoreWebView2 core,string kind,double x,double y,bool active){
+            object[] points=active?new object[]{new Dictionary<string,object>{{"x",x},{"y",y},{"radiusX",1},{"radiusY",1},{"force",1},{"id",1}}}:new object[0];
+            return core.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent",Json.Serialize(new Dictionary<string,object>{{"type",kind},{"touchPoints",points}}));
+        }
         internal static async Task Apply(CoreWebView2 core,WebCommand command,double zoom){
             if(double.IsNaN(zoom)||double.IsInfinity(zoom)||zoom<0.5||zoom>3.0)throw new InvalidDataException("Browser zoom out of bounds");
             switch(command.Name){

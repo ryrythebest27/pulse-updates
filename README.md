@@ -2,8 +2,8 @@
 
 Minecraft Java 26.3 / Fabric / Java 25.
 
-Pulse 5.33.4 gives TikTok a wider page layout, keeps clicks and scrolling aligned with each app zoom, and sends proper arrow/PageDown key names to websites. It retains the direct Feed link, 5.33.2 phone/Updates controls, live relay and existing games.
-See [release notes](Pulse-5.33.4-RELEASE.md), [phone/game guide](Pulse-5.33.2-GAMES.md), [security and limits](Pulse-5.33.2-SECURITY.md), and [automatic updates](Pulse-UPDATES.md). Signed-in TikTok video playback still needs confirmation; layout/input tests are not an account playback guarantee.
+Pulse 5.33.5 adds a phone-style TikTok view, native Search, a compact More menu, touch swipes and player-aware Sound. Search uses the official TikTok search page. The mobile website may request a fresh sign-in and show optional app-download prompts with normal X/cancel controls.
+See [release notes](Pulse-5.33.5-RELEASE.md), [phone/game guide](Pulse-5.33.2-GAMES.md), [security and limits](Pulse-5.33.2-SECURITY.md), and [automatic updates](Pulse-UPDATES.md). The owner's existing-session check stopped at login; authenticated mobile behavior remains unverified.
 
 Download the client JAR from [Releases](https://github.com/ryrythebest27/pulse-updates/releases). Keep the matching Fabric API, SeedCrackerX, SeedMapper, Sodium, Simple Voice Chat and official MC Phone dependencies. Open the Pulse module customizer's Updates card and enable Automatic updates to receive signed releases. Installation occurs after a normal Minecraft exit, preserving saves/configuration and backing up the old Pulse JAR.
 

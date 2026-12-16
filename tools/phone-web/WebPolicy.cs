@@ -10,9 +10,21 @@ using System.Runtime.InteropServices;
 namespace Pulse.PhoneWeb {
     internal static class WebPolicy {
         internal const int Width=560,Height=936,MaxCommand=4096,MaxFrame=4*1024*1024;
-        internal static double ZoomFor(string app) { if(app=="tiktok")return 1.0;if(app=="krillion")return 1.75;throw new InvalidDataException("Unknown web app"); }
+        internal static double ZoomFor(string app) { if(app=="tiktok")return 1.25;if(app=="krillion")return 1.75;throw new InvalidDataException("Unknown web app"); }
         internal static string Home(string app) { if(app=="tiktok")return "https://www.tiktok.com/foryou";if(app=="krillion")return "https://krillion.io/";throw new InvalidDataException("Unknown web app"); }
         internal static string Route(string app,string route) { if(route=="home")return Home(app);if(app=="krillion"&&route=="party")return "https://krillion.io/party";throw new InvalidDataException("Unknown page"); }
+        /** Fixed official search route. A URL entered as a term is encoded, never navigated. */
+        internal static string Search(string app,string query) {
+            if(app!="tiktok")throw new InvalidDataException("Search is unavailable for this app");
+            if(query==null||query.Length<1||query.Length>96)throw new InvalidDataException("Search text bounds");
+            for(int i=0;i<query.Length;i++) {
+                char c=query[i];if(char.IsControl(c))throw new InvalidDataException("Search control text");
+                if(char.IsHighSurrogate(c)){if(i+1>=query.Length||!char.IsLowSurrogate(query[i+1]))throw new InvalidDataException("Search Unicode");i++;}
+                else if(char.IsLowSurrogate(c))throw new InvalidDataException("Search Unicode");
+            }
+            string term=query.Trim();if(term.Length==0)throw new InvalidDataException("Empty search text");
+            return "https://www.tiktok.com/search?q="+Uri.EscapeDataString(term);
+        }
         internal static bool PublicAddress(IPAddress address) {
             if(IPAddress.IsLoopback(address))return false;
             if(address.IsIPv4MappedToIPv6)address=address.MapToIPv4();
