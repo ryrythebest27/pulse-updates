@@ -10,9 +10,11 @@ public final class GameCenterApp extends App {
     public record Entry(String id,String name,String detail,String category,int color){}
     public static final List<Entry> GAMES=List.of(
         new Entry("pulse_grower","Emerald Grower","A little EM every day","EM",0x2f9976),
+        new Entry("pulse_leaderboards","Leaderboards","Progress and pipe records","Records",0x4d889a),
         new Entry("pulse_connect4","Connect Four","Bots or pass the phone","Strategy",0x466dc1),
         new Entry("pulse_mines","Minesweeper","Find the safe path","Puzzles",0x69768a),
         new Entry("pulse_uno","UNO","Bot tables and wild cards","Strategy",0xcc615e),
+        new Entry("pulse_party","UNO Party","Invite contacts, add bots","Strategy",0xc46a83),
         new Entry("pulse_rhythm","Redstone Rush","Find the beat","Music",0xad507c),
         new Entry("pulse_2048","2048","One more merge","Puzzles",0xd49a52),
         new Entry("pulse_wordle","Wordle","A fresh word each day","Puzzles",0x648b71),

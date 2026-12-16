@@ -9,7 +9,7 @@ version = json.loads((root / 'src/base/resources/fabric.mod.json').read_bytes())
 excluded = {'CasesApp.java', 'HiLoApp.java', 'HiLoState.java', 'BlockCases.java',
             'PokerClient.java', 'PokerHand.java', 'PokerCards.java', 'WalletTransfers.java', 'PhoneGameChecks.java'}
 entries = {}
-for folder in ('src/base', 'src/main', 'src/test', 'companion/src'):
+for folder in ('src/base', 'src/main', 'src/test', 'companion/src', 'tools/phone-web', 'relay/src', 'relay/test'):
     for file in sorted((root / folder).rglob('*')):
         if file.is_file() and not file.is_symlink() and file.name not in excluded and file.suffix not in ('.class', '.exe', '.jar'):
             entries[file.relative_to(root).as_posix()] = file.read_bytes()
@@ -18,6 +18,8 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'vendor/security-dependencies.json', 'vendor/Gson-LICENSE.txt',
              'vendor/BreakInfinity-LICENSE.txt', 'vendor/BreakInfinity-0.2.0.pom',
              'vendor/Atkinson-Hyperlegible-OFL.txt', 'Pulse-UPDATES.md', 'Pulse-5.31-RELEASE.md',
+             'vendor/phone-web-lock.json', 'relay/package.json', 'relay/wrangler.toml', 'relay/README.md', 'relay/PROTOCOL.md',
+             'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
@@ -30,6 +32,17 @@ is enforced by package_mod.py. The exact corresponding Stockfish 18 source is a 
 release asset and is included in the complete local pack's LICENSES folder.
 Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or packaging.
 Third-party binaries retain their original licenses and are not independently rewritten.
+For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from its
+NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
+the three required Microsoft DLL hashes and compiles only the four listed production
+C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
+checks separately. Helper output belongs in .work/phone531/web-build (never a profile).
+The legacy C# compiler may produce a different MVID/timestamp on another machine:
+after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
+per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.
+The client verifies every embedded file when extracting it and never downloads a helper.
+Only source, pins and license notices belong in this source ZIP: browser profiles,
+cookies, compiled test fixtures, cache and private publisher keys are excluded.
 The private Ed25519 publisher key is intentionally absent. PublisherTool keygen is only
 for a separate project/test key; replacing the production public key breaks update trust.
 '''

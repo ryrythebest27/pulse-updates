@@ -53,6 +53,26 @@ helper_bytes = helper_buffer.getvalue()
 add('assets/pulse/update/helper.jar', helper_bytes, 'isolated helper from reviewed source + pinned Gson')
 add('assets/pulse/update/helper.sha256', hashlib.sha256(helper_bytes).hexdigest().encode('ascii'), 'generated helper hash')
 
+# Only the reviewed browser helper and exact Microsoft SDK dependencies may be embedded.
+web_lock = json.loads((root / 'vendor/phone-web-lock.json').read_bytes())
+web_dir = root / '.work/phone531/web-build'
+web_manifest = (web_dir / 'manifest.json').read_bytes()
+if hashlib.sha256(web_manifest).hexdigest() != web_lock['manifestSha256']:
+    raise RuntimeError('Web helper manifest changed; review its source/build before updating the lock')
+for name, expected in web_lock['sourceSha256'].items():
+    if name not in ('WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'PhoneWebHost.cs') or hashlib.sha256((root / 'tools/phone-web' / name).read_bytes()).hexdigest() != expected:
+        raise RuntimeError('Reviewed web helper source changed: ' + name)
+web_names = {'PulsePhoneWeb.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll',
+             'WebView2Loader.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt'}
+if set(web_lock['files']) != web_names:
+    raise RuntimeError('Unexpected web helper bundle inventory')
+add('assets/pulse/web/manifest.json', web_manifest, 'reviewed web helper manifest')
+for name, detail in sorted(web_lock['files'].items()):
+    data = (web_dir / name).read_bytes()
+    if len(data) != detail['size'] or hashlib.sha256(data).hexdigest() != detail['sha256']:
+        raise RuntimeError('Reviewed web helper dependency changed: ' + name)
+    add('assets/pulse/web/' + name, data, 'reviewed source-built web helper + pinned official WebView2 SDK')
+
 # Only the pinned third-party world-generation dependency is embedded.
 # Its menus, entrypoints, executors and renderer are not loaded.
 seedray = root / 'vendor/seedray-1-26.3.jar'

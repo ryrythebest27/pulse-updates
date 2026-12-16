@@ -4,9 +4,12 @@ import java.util.*;
 public final class HomeLayout {
     private HomeLayout(){}
     public static List<String> merge(List<String> saved,List<String> defaults){
+        return merge(saved,defaults,defaults::contains);
+    }
+    public static List<String> merge(List<String> saved,List<String> defaults,java.util.function.Predicate<String> installed){
         LinkedHashSet<String> order=new LinkedHashSet<>();
-        if(saved!=null)for(String id:saved)if(defaults.contains(id))order.add(id);
-        order.addAll(defaults);if(order.size()>16)throw new IllegalArgumentException("Phone home supports sixteen apps");
+        if(saved!=null)for(String id:saved)if(id!=null&&id.length()<=80&&installed.test(id)&&order.size()<16)order.add(id);
+        for(String id:defaults)if(order.size()<16)order.add(id);
         return new ArrayList<>(order);
     }
 }

@@ -18,10 +18,12 @@ public final class LocalSaveFile<T> {
     private final Class<T> type;
     private final Supplier<T> fresh;
     private final Consumer<T> validate;
+    private final int maxSchema;
     private boolean blocked,recovered,importArchived;
     private String status="";
     private Exception failure;
-    public LocalSaveFile(Path file,Class<T> type,Supplier<T> fresh,Consumer<T> validate){this.file=file;this.type=type;this.fresh=fresh;this.validate=validate;}
+    public LocalSaveFile(Path file,Class<T> type,Supplier<T> fresh,Consumer<T> validate){this(file,type,fresh,validate,1);}
+    public LocalSaveFile(Path file,Class<T> type,Supplier<T> fresh,Consumer<T> validate,int maxSchema){if(maxSchema<1||maxSchema>100)throw new IllegalArgumentException("Invalid supported save version");this.file=file;this.type=type;this.fresh=fresh;this.validate=validate;this.maxSchema=maxSchema;}
     public boolean blocked(){return blocked;}
     public String status(){return status;}
     public Exception lastFailure(){return failure;}
@@ -38,7 +40,8 @@ public final class LocalSaveFile<T> {
         if(root.has("schema")){
             JsonElement schema=root.get("schema");
             if(!schema.isJsonPrimitive()||!schema.getAsJsonPrimitive().isNumber())throw new IOException("Invalid save version");
-            if(schema.getAsBigDecimal().compareTo(java.math.BigDecimal.ONE)>0)throw new FutureSchema();
+            int version;try{version=schema.getAsBigDecimal().intValueExact();}catch(ArithmeticException invalid){throw new IOException("Invalid save version");}
+            if(version<1)throw new IOException("Invalid save version");if(version>maxSchema)throw new FutureSchema();
         }
         T value=JSON.fromJson(root,type);if(value==null)throw new IOException("Empty save");validate.accept(value);return value;
     }

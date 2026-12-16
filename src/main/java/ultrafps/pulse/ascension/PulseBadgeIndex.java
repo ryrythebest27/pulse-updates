@@ -21,12 +21,25 @@ public final class PulseBadgeIndex {
     }
     public void update(Collection<Identity> claims,long now){
         clear();int count=0;
-        for(var claim:claims){if(++count>50)break;if(!claim.online()||claim.name()==null||!claim.name().matches("[A-Za-z0-9_]{1,16}"))continue;
-            try{String raw=claim.uuid().replace("-","");if(!raw.matches("[0-9a-fA-F]{32}"))continue;
-                UUID id=UUID.fromString(raw.substring(0,8)+"-"+raw.substring(8,12)+"-"+raw.substring(12,16)+"-"+raw.substring(16,20)+"-"+raw.substring(20));identities.put(id,claim.name());
-            }catch(RuntimeException ignored){}
+        if(claims==null)return;
+        for(var claim:claims){if(++count>50)break;if(claim==null||!claim.online()||!validName(claim.name()))continue;
+            UUID id=parseUuid(claim.uuid());if(id!=null)identities.put(id,claim.name());
         }
         expires=now+TTL;
+    }
+    /** UUID identity survives a cached phone name changing. Names are used only for
+     * Minecraft's explicitly derived offline UUID, never for an arbitrary UUID. */
+    public static boolean samePlayer(String authenticatedUuid,String authenticatedName,UUID rosterUuid,String rosterName){
+        UUID account=parseUuid(authenticatedUuid);
+        if(account==null||rosterUuid==null||!validName(authenticatedName))return false;
+        if(account.equals(rosterUuid))return true;
+        return validName(rosterName)&&authenticatedName.equalsIgnoreCase(rosterName)&&
+            UUID.nameUUIDFromBytes(("OfflinePlayer:"+rosterName).getBytes(StandardCharsets.UTF_8)).equals(rosterUuid);
+    }
+    private static boolean validName(String name){return name!=null&&name.matches("[A-Za-z0-9_]{1,16}");}
+    private static UUID parseUuid(String value){
+        if(value==null)return null;String raw=value.replace("-","");if(!raw.matches("[0-9a-fA-F]{32}"))return null;
+        return UUID.fromString(raw.substring(0,8)+"-"+raw.substring(8,12)+"-"+raw.substring(12,16)+"-"+raw.substring(16,20)+"-"+raw.substring(20));
     }
     public boolean has(UUID id,String rosterName,long now){
         if(now>=expires)return false;if(identities.containsKey(id))return true;

@@ -2,9 +2,10 @@
 
 Minecraft Java 26.3 / Fabric / Java 25.
 
-The 5.31.0 checkpoint adds the phone Game Center, Dungeon of Doom, puzzles, UNO bot tables,
-contact Connect Four/cooperative Minesweeper, utilities, portable saves and signed updates.
-See [release notes](Pulse-5.31-RELEASE.md) and [how updates work](Pulse-UPDATES.md).
+Pulse 5.32.0 adds Blockymon, Bed Defense, Block Auto Pets, Redstone Rush, World Guessr,
+contact UNO parties and an original 3D cosmetics shop to the phone Game Center.
+See [release notes](Pulse-5.32-RELEASE.md), [game guide](Pulse-5.32-GAMES.md) and
+[how updates work](Pulse-UPDATES.md).
 
 Download the client JAR from [Releases](https://github.com/ryrythebest27/pulse-updates/releases).
 Existing users must install 5.31.0 manually once. Subsequent signed Pulse releases can install
@@ -20,5 +21,6 @@ its executable is in the client JAR and retains its GPL license. SOURCE-BUILD.tx
 external build dependencies. Personal configuration, contacts, credentials, signing keys and
 the third-party phone source fork are excluded.
 
-Further large games and cosmetics remain in development. Live server chat, universal presence
-and global rankings await the paused hosting setup. Unimplemented games are hidden in the UI.
+Cloudflare hosting is paused at the user's request. Server-wide chat and global boards
+remain disabled and hidden; the tested source is included for the later deployment.
+Blockymon currently supports friendly contact battles; global ranked matchmaking is pending.

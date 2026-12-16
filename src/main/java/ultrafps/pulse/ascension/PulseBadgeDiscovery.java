@@ -16,7 +16,11 @@ public final class PulseBadgeDiscovery {
     private PulseBadgeDiscovery(){}
     public static boolean enabled(){return EmeraldAscension.instance!=null&&EmeraldAscension.instance.badges.v;}
     public static String serverKey(Minecraft mc){
-        if(!enabled()||mc.player==null||mc.getCurrentServer()==null)return null;
+        return enabled()?scopeKey(mc):null;
+    }
+    /** Shared room identity, independent of the option that draws name badges. */
+    public static String scopeKey(Minecraft mc){
+        if(mc.player==null||mc.getCurrentServer()==null)return null;
         String address=mc.getCurrentServer().ip;
         if(mc.getConnection()!=null&&mc.getConnection().getConnection().getRemoteAddress() instanceof java.net.InetSocketAddress endpoint){
             String host=endpoint.getAddress()==null?endpoint.getHostString():endpoint.getAddress().getHostAddress();

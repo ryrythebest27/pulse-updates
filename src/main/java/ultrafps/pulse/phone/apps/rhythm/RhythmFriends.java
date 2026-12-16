@@ -1,0 +1,36 @@
+package ultrafps.pulse.phone.apps.rhythm;
+import ultrafps.pulse.phone.apps.*;import fr.zeffut.mcphone.client.net.Online;import fr.zeffut.mcphone.client.ui.PhoneOS;import com.google.gson.*;import java.util.*;
+/** Invites and replay-verified scores on the existing mutual-contact transport, with saved retries. */
+public final class RhythmFriends {
+ private static final Gson JSON=new Gson();private static long last;public static String status="";private RhythmFriends(){}
+ private static RushDuelState state(){return PhoneGameStore.get().rhythm.duels;}
+ private static JsonObject body(String type,String id){JsonObject o=new JsonObject();o.addProperty("type",type);o.addProperty("id",id);return o;}
+ private static boolean save(java.util.function.Function<RushDuelState,Boolean> f){return Boolean.TRUE.equals(PhoneGameStore.transaction(s->f.apply(s.rhythm.duels)));}
+ private static void send(String to,JsonObject o){PhonePeers.sendLatest(to,"rhythm",o);}
+ private static String other(RushDuelState.Match m){return m.invitation.host.equals(state().self)?m.invitation.guest:m.invitation.host;}
+ private static boolean identity(){return state().self.isEmpty()||state().self.equals(PhonePeers.me());}
+ private static void invitation(RushDuelState.Invite i){JsonObject o=body("invite",i.id);o.add("invite",JSON.toJsonTree(i));send(i.guest,o);}
+ private static void acceptance(RushDuelState.Match m){send(m.invitation.host,body("accept",m.invitation.id));}
+ private static void result(RushDuelState.Match m){JsonObject o=body("result",m.invitation.id);o.add("performance",JSON.toJsonTree(m.local));send(other(m),o);}
+ public static boolean challenge(String number,String song,int difficulty){
+  if(!identity()||!PhonePeers.available()||PhonePeers.friend(number)==null||!Online.get().isOnline(number)||!RushSongs.ALL.containsKey(song)||difficulty<0||difficulty>2){status="Choose an online mutual contact and an original song.";return false;}
+  var s=state();if(s.incoming!=null||s.outgoing!=null||s.match!=null&&!s.match.finished()&&!s.match.failed){status="Finish or clear the current rhythm duel first.";return false;}
+  var i=new RushDuelState.Invite();i.id=UUID.randomUUID().toString();i.host=PhonePeers.me();i.guest=number;i.song=song;i.difficulty=difficulty;i.seed=new java.security.SecureRandom().nextLong();i.expires=System.currentTimeMillis()+60000;
+  if(!save(v->{v.self=i.host;v.outgoing=i;return true;}))return false;invitation(i);status="Song challenge sent. Both players will use the same chart.";return true;
+ }
+ public static boolean accept(boolean yes){var i=state().incoming;if(i==null||!identity())return false;if(!yes){if(!save(v->{v.incoming=null;return true;}))return false;send(i.host,body("cancel",i.id));return true;}if(i.expires<System.currentTimeMillis())return false;
+  var m=new RushDuelState.Match();m.invitation=i;m.accepted=System.currentTimeMillis();m.awaiting=true;if(!save(v->{v.incoming=null;v.match=m;return true;}))return false;acceptance(m);last=0;return true;
+ }
+ public static boolean submit(RushSession session){var m=state().match;if(m==null||m.failed||m.awaiting||m.local!=null||!m.invitation.id.equals(session.duelId)||!session.phase.equals("complete")||!m.invitation.song.equals(session.song)||m.invitation.difficulty!=session.difficulty||m.invitation.seed!=session.seed||!RushChart.hash(session.notes).equals(RushChart.hash(RushChart.original(m.invitation.song,m.invitation.difficulty,m.invitation.seed))))return false;var performance=RushDuelState.Performance.from(session);performance.verify(m.invitation);if(!save(v->{v.match.local=performance;v.match.localAck=false;return true;}))return false;result(state().match);return true;}
+ public static boolean clear(){var s=state();if(identity()){if(s.outgoing!=null)send(s.outgoing.guest,body("cancel",s.outgoing.id));if(s.incoming!=null)send(s.incoming.host,body("cancel",s.incoming.id));if(s.match!=null&&!s.match.finished())send(other(s.match),body("cancel",s.match.invitation.id));}return save(v->{v.self=PhonePeers.me();v.incoming=v.outgoing=null;v.match=null;return true;});}
+ public static void tick(){if(!PhonePeers.available()||!identity())return;long now=System.currentTimeMillis();var s=state();if(s.incoming!=null&&s.incoming.expires<now)save(v->{v.incoming=null;return true;});if(s.outgoing!=null&&s.outgoing.expires<now)save(v->{v.outgoing=null;return true;});s=state();if(s.match!=null&&!s.match.finished()&&!s.match.failed&&(now-s.match.accepted>15*60000||s.match.awaiting&&now-s.match.accepted>90000))save(v->{v.match.failed=true;v.match.awaiting=false;return true;});if(now-last<4500)return;last=now;s=state();if(s.outgoing!=null)invitation(s.outgoing);else if(s.match!=null&&!s.match.failed){if(s.match.awaiting)acceptance(s.match);else if(s.match.local!=null&&!s.match.localAck)result(s.match);}}
+ public static void receive(String from,JsonObject o){if(PhonePeers.friend(from)==null||o==null||o.toString().length()>130000||!identity())return;try{String type=o.get("type").getAsString(),id=o.get("id").getAsString();if(!id.matches("[0-9a-f-]{36}"))return;var s=state();long now=System.currentTimeMillis();
+  if(type.equals("invite")){var i=JSON.fromJson(o.get("invite"),RushDuelState.Invite.class);i.validate();if(!i.id.equals(id)||!i.host.equals(from)||!i.guest.equals(PhonePeers.me())||i.expires<now||i.expires>now+65000)return;if(s.match!=null&&s.match.invitation.id.equals(id)){acceptance(s.match);return;}if(s.incoming!=null||s.outgoing!=null||s.match!=null&&!s.match.finished()&&!s.match.failed)return;if(save(v->{v.self=PhonePeers.me();v.incoming=i;return true;}))PhoneOS.get().notify("pulse_rhythm","Rhythm challenge",PhonePeers.friend(from).name()+" invited you to "+RushSongs.get(i.song).title(),()->PhoneOS.get().open("pulse_rhythm"));return;}
+  if(type.equals("accept")){if(s.match!=null&&s.match.invitation.id.equals(id)&&s.match.invitation.guest.equals(from)){send(from,body("ack",id));return;}if(s.outgoing==null||!s.outgoing.id.equals(id)||!s.outgoing.guest.equals(from)||s.outgoing.expires<now)return;var m=new RushDuelState.Match();m.invitation=s.outgoing;m.accepted=now;if(save(v->{v.match=m;v.outgoing=null;return true;}))send(from,body("ack",id));return;}
+  if(type.equals("cancel")){if(s.incoming!=null&&s.incoming.id.equals(id)&&s.incoming.host.equals(from))save(v->{v.incoming=null;return true;});else if(s.outgoing!=null&&s.outgoing.id.equals(id)&&s.outgoing.guest.equals(from))save(v->{v.outgoing=null;return true;});else if(s.match!=null&&s.match.invitation.id.equals(id)&&other(s.match).equals(from))save(v->{v.match.failed=true;v.match.awaiting=false;return true;});return;}
+  if(s.match==null||!s.match.invitation.id.equals(id)||!other(s.match).equals(from)||s.match.failed)return;
+  if(type.equals("ack")){save(v->{v.match.awaiting=false;return true;});return;}
+  if(type.equals("resultAck")){save(v->{v.match.localAck=true;return true;});return;}
+  if(type.equals("result")){if(now-s.match.accepted>15*60000)return;var p=JSON.fromJson(o.get("performance"),RushDuelState.Performance.class);p.verify(s.match.invitation);if(s.match.remote==null&&!save(v->{v.match.remote=p;return true;}))return;send(from,body("resultAck",id));status="Contact score verified from its timing replay.";}
+ }catch(RuntimeException invalid){/* Ignore malformed or forged score claims. */}}
+}

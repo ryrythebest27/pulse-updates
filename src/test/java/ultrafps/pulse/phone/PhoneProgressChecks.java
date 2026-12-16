@@ -53,13 +53,22 @@ public final class PhoneProgressChecks {
         check(BoundedJson.check("{\"text\":\"[ { \\\"quoted\\\" } ]\"}").contains("quoted"),"JSON depth check respects strings and escapes");
         WalletState invalid=new WalletState();invalid.dailyEarned.put("blocks:2026-12-15",-1L);rejects(invalid::validate,"Negative daily counter rejected");
         invalid.dailyEarned.clear();invalid.escrow.put("a",WalletState.LIMIT);invalid.escrow.put("b",WalletState.LIMIT);rejects(invalid::validate,"Held balances cannot overflow cap");
-        games.schema=2;rejects(()->PhoneSaveCode.encode(games),"Unsupported schema export");
+        Path versioned=fixtures.resolve("versioned-games.json");
+        var currentStore=new LocalSaveFile<>(versioned,PhoneGameState.class,PhoneGameState::new,PhoneGameState::validate,PhoneGameState.SCHEMA);
+        check(games.schema==PhoneGameState.SCHEMA&&currentStore.save(games),"Old game data migrates to current schema and saves");
+        var oldStore=new LocalSaveFile<>(versioned,PhoneGameState.class,PhoneGameState::new,PhoneGameState::validate);oldStore.load();
+        check(oldStore.blocked(),"An older client protects newer game fields instead of dropping them");
+        check(currentStore.load().wallet.balance==games.wallet.balance&&!currentStore.blocked(),"Current client reopens migrated progress");
+        games.schema=PhoneGameState.SCHEMA+1;rejects(()->PhoneSaveCode.encode(games),"Unsupported schema export");
 
         List<String> defaults=List.of("contacts","notes","settings","pulse_games","pulse_fitness");
         check(HomeLayout.merge(List.of("notes","contacts","settings"),defaults).equals(List.of("notes","contacts","settings","pulse_games","pulse_fitness")),"Home preserves old user order");
         var merged=HomeLayout.merge(List.of("notes","notes","removed"),defaults);check(new HashSet<>(merged).size()==defaults.size()&&!merged.contains("removed"),"Home removes stale and duplicate entries");
         check(HomeLayout.merge(merged,defaults).equals(merged),"Home migration is idempotent");
         check(HomeLayout.merge(null,defaults).equals(defaults),"Home default layout");
+        check(HomeLayout.merge(List.of("pulse_2048","notes"),defaults,id->id.equals("pulse_2048")||defaults.contains(id)).getFirst().equals("pulse_2048"),"Registered custom game icon survives an update");
+        var fullHome=new ArrayList<String>();for(int i=0;i<16;i++)fullHome.add("owned_"+i);
+        check(HomeLayout.merge(fullHome,defaults,id->true).equals(fullHome),"A full customized home is kept without overflowing or crashing");
         FitnessState fitness=new FitnessState();LocalDate day=LocalDate.of(2026,12,15);
         check(fitness.walk(.75,.05,day)==1,"Walking yields estimated step");
         check(fitness.walk(100,.05,day)==0&&fitness.walk(1,.01,day)==0,"Teleports and excessive speed excluded");

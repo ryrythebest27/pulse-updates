@@ -28,6 +28,14 @@ public final class PhoneGameServices {
             }
             world=mc.level;x=nextX;z=nextZ;lastWalk=now;
         }else world=null;
-        PhonePeers.tick();FriendBoardClient.tick();ultrafps.pulse.ascension.FriendBadges.tick(mc);PhoneGameStore.tick();
+        PhonePeers.tick();FriendBoardClient.tick();
+        ultrafps.pulse.phone.apps.autopets.AutoPetsFriends.tick();
+        ultrafps.pulse.phone.apps.blockymon.BlockymonContacts.tick();
+        ultrafps.pulse.phone.apps.rhythm.RhythmFriends.tick();
+        ultrafps.pulse.phone.apps.geo.GeoFriends.tick();
+        ultrafps.pulse.phone.apps.party.PartyClient.tick();
+        ultrafps.pulse.cosmetics.CosmeticsClient.tick(mc);
+        PhoneSocialHooks.tick(mc);
+        ultrafps.pulse.ascension.FriendBadges.tick(mc);PhoneGameStore.tick();
     }
 }

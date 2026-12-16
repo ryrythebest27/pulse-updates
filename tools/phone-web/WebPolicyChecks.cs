@@ -1,0 +1,27 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Text;
+
+namespace Pulse.PhoneWeb {
+    internal static class WebPolicyChecks {
+        private static int checks;
+        private static void Check(bool value,string label){if(!value)throw new Exception(label);checks++;}
+        private static void Reject(Action action,string label){bool failed=false;try{action();}catch{failed=true;}Check(failed,label);}
+        public static int Main(string[] args){
+            foreach(string address in new[]{"127.0.0.1","0.0.0.0","10.1.2.3","172.16.0.1","172.31.255.1","192.168.1.1","169.254.169.254","100.64.0.1","224.0.0.1","255.255.255.255","::1","::","fc00::1","fe80::1","::ffff:127.0.0.1"})Check(!WebPolicy.PublicAddress(IPAddress.Parse(address)),"Private address rejected");
+            foreach(string address in new[]{"8.8.8.8","1.1.1.1","2606:4700:4700::1111"})Check(WebPolicy.PublicAddress(IPAddress.Parse(address)),"Public address accepted");
+            foreach(string url in new[]{"file:///C:/secret","http://krillion.io/","https://localhost/","https://local/","https://pc.local/","https://pc.internal/","https://192.168.1.2/","https://127.1/","https://[::1]/","https://user:secret@krillion.io/","https://krillion.io:444/","javascript:alert(1)","data:text/html,x","ms-settings:privacy"})Check(!WebPolicy.PublicHttps(url),"Unsafe URL rejected");
+            Check(WebPolicy.TopLevel("tiktok","https://www.tiktok.com/explore"),"Official TikTok accepted");Check(WebPolicy.TopLevel("krillion","https://krillion.io/party"),"Official Puffer Party accepted");
+            foreach(string url in new[]{"https://krillion.io.evil.example/","https://evil.example/?site=krillion.io","https://www.tiktok.com.evil.example/","https://accounts.google.com/","https://shop.krillion.io/"})Check(!WebPolicy.TopLevel("krillion",url)&&!WebPolicy.TopLevel("tiktok",url),"External navigation rejected");
+            Check(WebPolicy.Route("krillion","party")=="https://krillion.io/party","Fixed route selected");Reject(()=>WebPolicy.Route("tiktok","party"),"Cross-app route rejected");Reject(()=>WebPolicy.Route("krillion","https://evil.example/"),"Arbitrary URL command rejected");
+            foreach(string command in new[]{"{\"cmd\":\"ping\"}","{\"cmd\":\"click\",\"x\":5,\"y\":8}","{\"cmd\":\"wheel\",\"x\":0,\"y\":935,\"delta\":-500}","{\"cmd\":\"text\",\"text\":\"hello \\u2764\"}","{\"cmd\":\"key\",\"key\":\"BACKSPACE\"}","{\"cmd\":\"mute\",\"value\":true}","{\"cmd\":\"route\",\"route\":\"party\"}"})Check(WebCommand.Parse(Encoding.UTF8.GetBytes(command))!=null,"Fixed command parses");
+            foreach(string command in new[]{"[]","{\"cmd\":\"ping\",\"cmd\":\"quit\"}","{\"cmd\":\"ping\",\"extra\":1}","{\"cmd\":\"click\",\"x\":560,\"y\":0}","{\"cmd\":\"click\",\"x\":1.5,\"y\":0}","{\"cmd\":\"text\",\"text\":\"\\u0000\"}","{\"cmd\":\"script\",\"text\":\"alert(1)\"}","{\"cmd\":\"key\",\"key\":\"CTRLV\"}","{\"cmd\":\"route\",\"route\":\"file:///secret\"}","{\"cmd\":\"text\",\"text\":{\"nested\":1}}","{\"c\\u006dd\":\"ping\"}"})Reject(()=>WebCommand.Parse(Encoding.UTF8.GetBytes(command)),"Malformed command rejected");
+            Reject(()=>WebCommand.Parse(new byte[]{255}),"Invalid UTF8 rejected");Reject(()=>WebCommand.Parse(new byte[WebPolicy.MaxCommand+1]),"Oversize command rejected");
+            using(var ms=new MemoryStream()){WebWire.Write(ms,2,new byte[]{65,66});byte[] data=ms.ToArray();Check(data.Length==7&&data[3]==3&&data[4]==2,"Big-endian output framing");}
+            foreach(byte[] packet in new[]{new byte[]{0,0,0,0},new byte[]{0,0,16,1},new byte[]{0,0,0,3,1}})Reject(()=>WebWire.Read(new MemoryStream(packet)),"Truncated/oversize frame rejected");
+            Reject(()=>WebPolicy.Profile(Path.Combine(args[0],"wrong"),"krillion"),"Profile cannot be an arbitrary folder");
+            Console.WriteLine("WEB POLICY CHECKS="+checks+" PASS");return 0;
+        }
+    }
+}

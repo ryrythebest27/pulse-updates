@@ -6,6 +6,7 @@
     "PulseInitMixin",
     "PersistentChatMixin",
     "UnlimitedChatMixin",
+    "PulseBadgeFontMixin",
     "PulseTabBadgeMixin",
     "PulseNameBadgeMixin",
     "TitleMenuMixin",

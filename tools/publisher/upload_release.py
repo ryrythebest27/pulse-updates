@@ -48,13 +48,13 @@ def main():
     if os.environ.get('GITHUB_REPOSITORY') != REPO or not TOKEN:
         raise RuntimeError('Run only in the authorized repository release job')
     plan_path = Path(sys.argv[1])
-    if plan_path.as_posix() != 'release-uploads/v5.31.0.json' or plan_path.stat().st_size > 96 * 1024:
+    if plan_path.as_posix() != 'release-uploads/v5.32.0.json' or plan_path.stat().st_size > 96 * 1024:
         raise ValueError('Unexpected release plan')
     plan = json.loads(plan_path.read_text(encoding='utf-8'))
-    if plan['schema'] != 1 or plan['version'] != '5.31.0' or plan['tag'] != 'v5.31.0':
+    if plan['schema'] != 1 or plan['version'] != '5.32.0' or plan['tag'] != 'v5.32.0':
         raise ValueError('Wrong release version')
-    expected = {'pulse-5.31.0+26.3.jar', 'Pulse-5.31.0-source.zip',
-                'stockfish-18-corresponding-source.zip', 'pulse-5.31.0-update.json'}
+    expected = {'pulse-5.32.0+26.3.jar', 'Pulse-5.32.0-source.zip',
+                'stockfish-18-corresponding-source.zip', 'pulse-5.32.0-update.json'}
     assets = plan['assets']
     if len(assets) != 4 or {a['name'] for a in assets} != expected:
         raise ValueError('Unexpected asset names')
@@ -85,7 +85,7 @@ def main():
         if total != asset['size'] or digest(file) != asset['sha256']:
             raise ValueError('Reassembled asset hash mismatch')
         print('Verified', asset['name'], asset['sha256'], flush=True)
-    manifest_file = output / 'pulse-5.31.0-update.json'
+    manifest_file = output / 'pulse-5.32.0-update.json'
     envelope = json.loads(manifest_file.read_text(encoding='utf-8'))
     payload = json.loads(base64.b64decode(envelope['signed']))
     jar = next(a for a in assets if a['name'].endswith('.jar'))
@@ -94,9 +94,20 @@ def main():
             payload['url'] != f'https://github.com/{REPO}/releases/download/{plan["tag"]}/{jar["name"]}'):
         raise ValueError('Signed client manifest does not match the verified assets')
     # The envelope was signed locally. This job has no publisher key and cannot sign a different JAR.
-    if type(plan.get('releaseId')) is not int or plan['releaseId'] <= 0:
-        raise ValueError('Missing reviewed release draft ID')
-    release = request('/releases/' + str(plan['releaseId']))
+    if type(plan.get('releaseId')) is not int or plan['releaseId'] < 0:
+        raise ValueError('Invalid reviewed release draft ID')
+    if plan['releaseId']:
+        release = request('/releases/' + str(plan['releaseId']))
+    else:
+        release = request('/releases/tags/' + plan['tag'], absent=True)
+        if release is None:
+            notes = plan.get('notes', '')
+            source = plan.get('sourceCommit', '')
+            if not isinstance(notes, str) or not 1 <= len(notes) <= 16000 or not re.fullmatch(r'[0-9a-f]{40}', source):
+                raise ValueError('Missing reviewed source commit or release notes')
+            release = request('/releases', 'POST', {'tag_name': plan['tag'],
+                'target_commitish': source, 'name': 'Pulse ' + plan['version'],
+                'body': notes, 'draft': True, 'prerelease': False})
     if release['tag_name'] != plan['tag']:
         raise RuntimeError('Reviewed release draft tag changed')
     existing = {a['name']: a for a in release['assets']}
@@ -117,7 +128,7 @@ def main():
         request('/releases/' + str(release['id']), 'PATCH', {'draft': False, 'make_latest': 'true'})
     # Publish the exact already-signed envelope only after all public release assets are confirmed.
     old = request('/contents/pulse-update.json', absent=True)
-    body = {'message': 'Publish verified signed Pulse 5.31.0 update manifest',
+    body = {'message': 'Publish verified signed Pulse 5.32.0 update manifest',
             'content': base64.b64encode(manifest_file.read_bytes()).decode(), 'branch': 'main'}
     if old:
         prior = base64.b64decode(old['content'])
@@ -131,4 +142,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

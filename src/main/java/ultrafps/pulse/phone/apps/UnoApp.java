@@ -33,7 +33,7 @@ public final class UnoApp extends GameApp {
     @Override public boolean dragStart(double x,double y,boolean horizontal){if(y<382||y>490||!horizontal)return false;startOffset=handOffset;return true;}
     @Override public void drag(double dx,double dy){var v=PhoneGameStore.get().uno;if(v!=null)handOffset=Math.clamp(startOffset-dx,0,Math.max(0,v.hands.get(0).size()*43-243));}
     @Override public void render(Graphics2D g,Ctx c){
-        AppPaint.bg(g);header(g,c,"UNO",null,null);var v=PhoneGameStore.get().uno;if(v==null){empty(g,"Game save is protected",PhoneGameStore.status,210);return;}
+        AppPaint.bg(g);header(g,c,"UNO","Party",()->PhoneOS.get().open("pulse_party"));var v=PhoneGameStore.get().uno;if(v==null){empty(g,"Game save is protected",PhoneGameStore.status,210);return;}
         int count=v.players.length-1;for(int i=1;i<v.players.length;i++){double x=12+(i-1)*256.0/count,w=256.0/count-3;Ui.fill(g,v.turn==i?Ui.alpha(COLORS[v.color],.2):Ui.card(),x,95,w,52,10);Ui.text(g,Ui.ellipsize(g,v.players[i].replace(" bot",""),Ui.font(600,10),w-8),x+w/2,114,Ui.font(600,10),Ui.text(),Ui.Align.CENTER);AppPaint.center(g,Integer.toString(v.hands.get(i).size()),x+w/2,135,14,Ui.text());}
         AppPaint.center(g,v.winner>=0?v.players[v.winner]+" wins!":v.turn==0?"Your turn":v.players[v.turn]+" is playing",140,176,17,Ui.text());
         Ui.fill(g,new Color(0x26374a),43,202,61,87,10);AppPaint.center(g,"DRAW",73,247,11,Color.WHITE);c.button(43,202,61,87,()->{PhoneGameStore.transaction(s->s.uno.draw("You"));wild=-1;botAt=System.currentTimeMillis()+1100;});

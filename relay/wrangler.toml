@@ -1,0 +1,15 @@
+name = "pulse-relay"
+main = "src/worker.mjs"
+compatibility_date = "2026-12-15"
+workers_dev = true
+
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "PULSE_RELAY"
+class_name = "PulseRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PulseRelay"]

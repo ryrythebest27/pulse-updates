@@ -1,0 +1,11 @@
+package ultrafps.pulse.phone.apps.rhythm;
+import java.util.*;
+public final class RhythmState {
+ public static final class Record {public String id,song,rank,duelId;public int difficulty,score,maxCombo,notes,ghosts;public double accuracy;public long at;public boolean rewarded;public int emReward;}
+ public int version=1,offset,bpm=120,practiceSeconds=90;public double practiceOffset;public RushSession session;public TreeMap<String,Integer> best=new TreeMap<>();public ArrayList<Record> history=new ArrayList<>();
+ public RushDuelState duels=new RushDuelState();
+ public void finish(RushSession s,long at){if(!s.phase.equals("complete")||history.stream().anyMatch(r->r.id.equals(s.id)))return;Record r=new Record();r.id=s.id;r.song=s.song;r.rank=s.rank();r.duelId=s.duelId;r.difficulty=s.difficulty;r.score=s.score;r.maxCombo=s.maxCombo;r.notes=s.notes.size();r.ghosts=s.ghosts;r.accuracy=s.accuracy();r.at=Math.max(0,at);history.addFirst(r);while(history.size()>40)history.removeLast();best.merge(s.song+":"+s.difficulty,s.score,Math::max);while(best.size()>300)best.pollFirstEntry();}
+ public void validate(){if(version!=1||offset< -250||offset>250||bpm<60||bpm>220||practiceSeconds<30||practiceSeconds>300||!Double.isFinite(practiceOffset)||practiceOffset< -5||practiceOffset>5||best==null||best.size()>300||history==null||history.size()>40||duels==null)throw new IllegalArgumentException("Invalid rhythm profile");for(var e:best.entrySet())if(e.getKey()==null||e.getKey().length()>200||e.getValue()==null||e.getValue()<0||e.getValue()>5000000)throw new IllegalArgumentException("Invalid rhythm best");HashSet<String> ids=new HashSet<>();for(Record r:history)if(r==null||!RushSession.uuid(r.id)||!ids.add(r.id)||r.song==null||r.song.length()>180||!r.song.startsWith("practice:")&&!RushSongs.ALL.containsKey(r.song)||r.rank==null||!Set.of("SS","S","A","B","C","D").contains(r.rank)||r.duelId==null||!r.duelId.isEmpty()&&!RushSession.uuid(r.duelId)||r.difficulty<0||r.difficulty>2||r.score<0||r.score>5000000||r.maxCombo<0||r.maxCombo>3000||r.notes<1||r.notes>3000||r.ghosts<0||r.ghosts>4000||!Double.isFinite(r.accuracy)||r.accuracy<0||r.accuracy>100.001||r.at<0||r.emReward<0||r.emReward>50)throw new IllegalArgumentException("Invalid rhythm history");if(session!=null)session.validate();duels.validate();}
+}
+
+

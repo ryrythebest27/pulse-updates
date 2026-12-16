@@ -5,7 +5,7 @@ public final class PhoneGameStore {
     private PhoneGameStore(){}
     public static synchronized PhoneGameState get(){UUID who=Minecraft.getInstance().getUser().getProfileId();if(state!=null&&who.equals(account))return state;if(state!=null)save();account=who;
         Path path=FabricLoader.getInstance().getConfigDir().resolve("pulse-phone").resolve(who+".json");
-        disk=new LocalSaveFile<>(path,PhoneGameState.class,PhoneGameState::new,PhoneGameState::validate);state=disk.load();blocked=disk.blocked();status=disk.status();lastSave=System.currentTimeMillis();return state;
+        disk=new LocalSaveFile<>(path,PhoneGameState.class,PhoneGameState::new,PhoneGameState::validate,PhoneGameState.SCHEMA);state=disk.load();blocked=disk.blocked();status=disk.status();lastSave=System.currentTimeMillis();return state;
     }
     public static synchronized boolean save(){if(state==null||disk==null||blocked)return false;boolean ok=disk.save(state);status=disk.status();if(ok)lastSave=System.currentTimeMillis();else ultrafps.pulse.Pulse.LOG.warn(status,disk.lastFailure());return ok;}
     public static void tick(){get();if(System.currentTimeMillis()-lastSave>10000)save();}

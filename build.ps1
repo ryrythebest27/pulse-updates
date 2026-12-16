@@ -27,6 +27,7 @@ $classpath += Join-Path $root 'vendor/seedray-1-26.3.jar'
 $classpath += Join-Path $root 'vendor/BreakInfinity-0.2.0.jar'
 $classpath += Join-Path $root 'vendor/voicechat-fabric-2.6.28+26.3.jar'
 $classpath += Join-Path $root 'vendor/mcphone-fabric-0.21.0+mc26.3-official.jar'
+$classpath += Join-Path $root 'vendor/mcphone-libs/concentus-1.0.2.jar'
 $classDir = Join-Path $root '.work/classes'
 New-Item -ItemType Directory -Path $classDir -Force | Out-Null
 $classDirResolved=[IO.Path]::GetFullPath($classDir)
