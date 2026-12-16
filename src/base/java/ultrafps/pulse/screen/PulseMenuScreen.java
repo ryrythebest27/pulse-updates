@@ -506,6 +506,7 @@ extends Screen {
         }, null, "Back to all mods"));
         this.d.item(module.icon(), f + 52.0f, f2 - 1.0f);
         this.d.text(module.name, f + 72.0f, f2 + 3.0f, -986894, true, 1.25f);
+        if (module.toggleable()) {
         float f5 = 62.0f;
         float f6 = f3 - f5 - 4.0f;
         float f7 = f2 - 1.0f;
@@ -521,6 +522,7 @@ extends Screen {
         }
         this.d.text(module.enabled ? "ON" : "OFF", f6 + 22.0f, f7 + 5.0f, module.enabled ? -38320 : -6381144, false);
         this.hits.add(new Hit(f6, f7, f6 + f5, f7 + 18.0f, () -> this.toggle(module), null, module.enabled ? "Turn " + module.name + " off" : "Turn " + module.name + " on"));
+        }
         List list = this.font.split((FormattedText)Component.literal((String)module.desc), (int)(f3 - f - 10.0f));
         float f10 = f2 + 22.0f;
         for (Object descriptionLine : list) {

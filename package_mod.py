@@ -57,7 +57,7 @@ add('assets/pulse/update/helper.sha256', hashlib.sha256(helper_bytes).hexdigest(
 
 # Only the reviewed browser helper and exact Microsoft SDK dependencies may be embedded.
 web_lock = json.loads((root / 'vendor/phone-web-lock.json').read_bytes())
-web_dir = root / '.work/phone533/web-build'
+web_dir = root / '.work/phone535/web-build-stream'
 web_manifest = (web_dir / 'manifest.json').read_bytes()
 if hashlib.sha256(web_manifest).hexdigest() != web_lock['manifestSha256']:
     raise RuntimeError('Web helper manifest changed; review its source/build before updating the lock')

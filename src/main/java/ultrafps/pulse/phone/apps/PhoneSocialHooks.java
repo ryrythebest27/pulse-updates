@@ -15,8 +15,8 @@ public final class PhoneSocialHooks {
         var save=PhoneGameStore.get();var id=mc.getUser().getProfileId();
         boolean on=save.networkEnabled&&!PhoneGameStore.blocked&&!Boolean.getBoolean("pulse.social.disabled");
         if(!id.equals(account)||enabled!=on||!applied.equals(save.socialBlocked)){
-            for(UUID old:PulseSocial.blocked())PulseSocial.setBlocked(old,false);
-            for(String blocked:save.socialBlocked)PulseSocial.setBlocked(UUID.fromString(blocked),true);
+            var blocks=new ArrayList<UUID>();for(String blocked:save.socialBlocked)blocks.add(UUID.fromString(blocked));
+            PulseSocial.applySavedBlocks(id,blocks);
             PulseSocial.setEnabled(on);account=id;enabled=on;applied=Set.copyOf(save.socialBlocked);
         }
         PulseSocial.publishLook(save.cosmetics.sharedLook());

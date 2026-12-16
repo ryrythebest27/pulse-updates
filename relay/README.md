@@ -2,7 +2,7 @@
 
 Backend for same-server Pulse presence, catalog cosmetic looks, moderated live chat and global **client-reported** progression/flight personal-best boards. This directory has no client, microphone, account-token, wallet, wagering or executable-download integration.
 
-Target after the root agent's authorized deployment: `wss://pulse-relay.ryrythebest27.workers.dev/v1/ws`. A target URL in this document does not mean a deployment has occurred.
+Deployed endpoint: `wss://pulse-relay.ryrythebest27.workers.dev/v1/ws`. On 2026-12-16 the live health route, real Durable Object challenge, expiry/nonce handling and rejection of unauthenticated, duplicate-field and forged-certificate requests passed 24 checks. These are transport/negative-auth checks; real-account success is verified separately through Minecraft's normal signed profile-key manager.
 
 ## Local checks
 
@@ -22,7 +22,7 @@ Optional Java interoperability: `test/cross-language-fixture.mjs prepare <dispos
 
 The existing `wrangler.toml` uses Worker `pulse-relay`, binding `PULSE_RELAY`, class `PulseRelay` and a `new_sqlite_classes` migration `v1`. It contains no personal account ID, secret, paid-plan selection, KV namespace or external database. SQLite-backed Durable Objects are supported on Cloudflare's Free plan; account quotas still apply. [Cloudflare pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 
-The root agent has pinned Wrangler 4.173.1 under `.work/cloudflare-tools`. The following is an **offline bundle check**, with metrics disabled and logs kept inside the workspace:
+Deployment tooling pins Wrangler 4.173.1. The following is an **offline bundle check**, with metrics disabled and logs kept inside the workspace:
 
 ```powershell
 $env:WRANGLER_SEND_METRICS='false'
@@ -31,7 +31,7 @@ $env:WRANGLER_LOG_PATH='<workspace>/.work/cloudflare-tools/logs'
 node ../.work/cloudflare-tools/node_modules/wrangler/bin/wrangler.js deploy --dry-run --outdir .wrangler/dry-run
 ```
 
-That dry run passes. No authentication or deployment was performed by the backend agent. The root agent owns account selection, actual deployment and the client endpoint enablement. After deployment, `GET /v1/health` returns only `{service:"Pulse relay",v:1}`. Other public paths, methods and URL query parameters are rejected. Deployment must preserve the SQLite class/migration instead of deleting the object if existing boards should be retained.
+The dry run and authorized free-plan deployment passed. `GET /v1/health` returns only `{service:"Pulse relay",v:1}`. Other public paths, methods and URL query parameters are rejected. Deployment must preserve the SQLite class/migration instead of deleting the object if existing boards should be retained.
 
 The Worker uses `ctx.acceptWebSocket`, serializable attachments and alarm callbacks rather than intervals. The DO can hibernate between events and reconstruct sessions from attachments; its SQLite database preserves scores and rate budgets. [Hibernating WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/), [SQLite storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
 

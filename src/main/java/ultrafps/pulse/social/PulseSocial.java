@@ -35,14 +35,19 @@ public final class PulseSocial {
     public static String status(){return status;}
     public static boolean ready(){return enabled&&authenticated&&joined&&socket!=null&&!room.isEmpty();}
     public static UUID localId(){return localId;}
-    public static List<RelayPerson> people(){return people;}
-    public static List<RelayChat> chat(){return chat.stream().filter(message->!blocked.contains(message.uuid())).toList();}
-    public static RelayBoards boards(){return boards;}
+    public static List<RelayPerson> people(){return people.stream().map(person->new RelayPerson(person.uuid(),displayName(person.uuid(),person.name()),person.look())).toList();}
+    public static List<RelayChat> chat(){return chat.stream().filter(message->!blocked.contains(message.uuid())).map(message->new RelayChat(message.id(),message.uuid(),displayName(message.uuid(),message.name()),message.text(),message.at())).toList();}
+    public static RelayBoards boards(){var raw=boards;return new RelayBoards(raw.industry().stream().map(row->new RelayBoards.Industry(row.uuid(),displayName(row.uuid(),row.name()),row.tier(),row.log())).toList(),raw.flight().stream().map(row->new RelayBoards.Flight(row.uuid(),displayName(row.uuid(),row.name()),row.score())).toList());}
+    private static String displayName(UUID id,String name){return blocked.contains(id)?name:PulseNames.display(id,name);}
     public static Set<UUID> blocked(){return Set.copyOf(blocked);}
     public static boolean isBlocked(UUID id){return id!=null&&blocked.contains(id);}
     public static boolean blocked(UUID id){return isBlocked(id);}
     public static synchronized void setBlocked(UUID id,boolean value){if(id==null||id.equals(localId))return;if(value){if(blocked.size()<128)blocked.add(id);}else blocked.remove(id);}
-    public static boolean has(UUID id,String name){if(!ready())return false;for(var person:people)if(PulseBadgeIndex.samePlayer(person.uuid().toString(),person.name(),id,name))return true;return false;}
+    /** Restore account-scoped preferences before the next identity tick without using its stale self ID. */
+    public static synchronized void applySavedBlocks(UUID owner,Collection<UUID> values){
+        Objects.requireNonNull(owner);Objects.requireNonNull(values);Set<UUID> replacement=new LinkedHashSet<>();for(UUID value:values)if(value!=null&&!value.equals(owner)&&replacement.size()<128)replacement.add(value);blocked.clear();blocked.addAll(replacement);
+    }
+    public static boolean has(UUID id,String name){if(!ready())return false;for(var person:people)if(PulseBadgeIndex.samePlayer(person.uuid().toString(),displayName(person.uuid(),person.name()),id,name))return true;return false;}
     public static void publishLook(CosmeticsLook look){ownLook=Objects.requireNonNull(look);}
 
     public static void tick(Minecraft mc){
@@ -83,7 +88,7 @@ public final class PulseSocial {
             if(!send(RelayProtocol.roomMessage(room)))drop("Pulse room could not be joined; reconnecting",true);return;
         }
         if(!authenticated)throw new IOException("Relay message before profile verification");
-        if(event instanceof RelayProtocol.Presence presence){if(presence.room().equals(room)){people=presence.people();if(!joined)status="Connected to Pulse · current server";joined=true;}}
+        if(event instanceof RelayProtocol.Presence presence){if(presence.room().equals(room)){people=presence.people();if(!joined){status="Connected to Pulse · current server";if(!Boolean.getBoolean("pulse.social.disabled"))ultrafps.pulse.Pulse.LOG.info("Pulse relay joined the current server");}joined=true;PulseNames.setActive(true);}}
         else if(event instanceof RelayProtocol.Chat incoming){if(incoming.room().equals(room)&&chat.stream().noneMatch(message->message.id().equals(incoming.message().id()))){ArrayList<RelayChat> messages=new ArrayList<>(chat);messages.add(incoming.message());while(messages.size()>200)messages.removeFirst();chat=List.copyOf(messages);}}
         else if(event instanceof RelayProtocol.Boards incoming)boards=incoming.boards();
         else if(event instanceof RelayProtocol.Ping)send(RelayProtocol.type("pong"));
@@ -105,6 +110,7 @@ public final class PulseSocial {
     private static boolean send(JsonObject value){RelaySocket connection=socket;return connection!=null&&connection.send(value);}
     private static String closeStatus(int code){return switch(code){case 4001->"Minecraft profile verification was rejected";case 4002->"Minecraft profile certificate expired; reconnecting";case 4004->"Pulse connected elsewhere with this Minecraft account";case 4008->"Pulse relay is full; trying again later";case 4009->"Pulse request limit reached; reconnecting later";default->"Pulse disconnected; reconnecting";};}
     private static void drop(String reason,boolean backoff){
+        PulseNames.setActive(false);
         generation++;RelaySocket old=socket;socket=null;authenticated=false;joined=false;authSent=false;if(old!=null)old.close();Future<?> job=proof;proof=null;if(job!=null){job.cancel(true);if(job instanceof Runnable task)AUTH.remove(task);AUTH.purge();}people=List.of();chat=List.of();boards=RelayBoards.EMPTY;sharedLook=null;status=reason;
         long delay=backoff?Math.min(60000,1000L<<Math.min(6,failures++)):0;reconnectAt=System.currentTimeMillis()+delay;lastChat=lastBoards=lastLook=0;
     }

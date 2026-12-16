@@ -1,10 +1,10 @@
 param([string]$Output='')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
-if(!$Output){$Output=Join-Path $root '.work/phone533/web-build'}
+if(!$Output){$Output=Join-Path $root '.work/phone535/web-build-stream'}
 $out=[IO.Path]::GetFullPath($Output)
-$allowed=[IO.Path]::GetFullPath((Join-Path $root '.work/phone533'))+[IO.Path]::DirectorySeparatorChar
-if(!$out.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase)){throw 'Helper build output must stay in .work/phone533'}
+$allowed=[IO.Path]::GetFullPath((Join-Path $root '.work/phone535'))+[IO.Path]::DirectorySeparatorChar
+if(!$out.StartsWith($allowed,[StringComparison]::OrdinalIgnoreCase)){throw 'Helper build output must stay in .work/phone535'}
 New-Item -ItemType Directory -Path $out -Force|Out-Null
 $sdk=Join-Path $root 'vendor/webview2/sdk'
 $pins=@{'Microsoft.Web.WebView2.Core.dll'=@('lib/net462','e0d7ce1a7cd11f5ba3ca15986eef8fee405b40b72aa69d0fa98030baa910b9e7');'Microsoft.Web.WebView2.WinForms.dll'=@('lib/net462','8427511721a4cb7ada8d0e4466a46ef34106a20f9dfdf51f3ff0b12d969ec494');'WebView2Loader.dll'=@('runtimes/win-x64/native','aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3')}
@@ -21,4 +21,4 @@ Copy-Item -LiteralPath (Join-Path $sdk 'NOTICE.txt') -Destination (Join-Path $ou
 $files=[ordered]@{}
 foreach($name in @('PulsePhoneWeb.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','WebView2-LICENSE.txt','WebView2-NOTICE.txt')){$files[$name]=[ordered]@{sha256=(Get-FileHash -LiteralPath (Join-Path $out $name) -Algorithm SHA256).Hash.ToLowerInvariant();size=(Get-Item -LiteralPath (Join-Path $out $name)).Length}}
 [ordered]@{schema=1;sdk='1.0.4402.50';width=560;height=936;files=$files}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
-Write-Output 'Reviewed phone web helper compiled into .work/phone533/web-build; not installed or packaged.'
+Write-Output 'Reviewed phone web helper compiled into .work/phone535/web-build-stream; not installed or packaged.'

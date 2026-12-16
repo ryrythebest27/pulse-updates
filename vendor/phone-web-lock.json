@@ -1,15 +1,15 @@
 {
-  "manifestSha256": "98ce77d1c6dbe7c196882981470b0c51f1249507b10a0596e897cbeac829fc55",
+  "manifestSha256": "54cae75de8738306ce74fbe13221b8465652f78b6811e96bc2a394b5e8ce42ec",
   "sourceSha256": {
-    "WebPolicy.cs": "213672f2f03ebefebb0fea6ef8c02f205571d6e0802ddb8faa762a3d1883d255",
+    "WebPolicy.cs": "7ecd5cf7b13fd9f0e22291bd8fa603fcb3e13f4bf90f448e9ad05d2ca875504f",
     "WebWire.cs": "c7bb4a19622c9ca6fbf9c5dc0fadf8ddbde1987dab70c212481d796ca340b295",
     "WebInput.cs": "4a5a77907d9b61fb12ed70dc2fb32ac8672467a61c90d0652d666cb3e9d01191",
-    "PhoneWebHost.cs": "9855deb3949744e5fa8ea60411a85f4a7e96e8621a2c4e3e3ad2aaf1067bb56a"
+    "PhoneWebHost.cs": "1a6c202a18faf18b521b751da4a2954ec1d7f258a6fdc85e4a190c3e6ed2f48d"
   },
   "files": {
     "PulsePhoneWeb.exe": {
-      "sha256": "a4a7db44c5f42455ad1d9431744adde9922d3f504d1a74f92ba144c113cfe319",
-      "size": 36864
+      "sha256": "39cc46ff57eb5e17e52b563c714ba92ee78aabf1a45d9bf31391001557a08cba",
+      "size": 53248
     },
     "Microsoft.Web.WebView2.Core.dll": {
       "sha256": "e0d7ce1a7cd11f5ba3ca15986eef8fee405b40b72aa69d0fa98030baa910b9e7",

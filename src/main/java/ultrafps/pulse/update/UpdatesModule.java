@@ -14,6 +14,7 @@ public final class UpdatesModule extends Module {
         action("download","Download available update","Download the verified release and queue it for the next clean Minecraft exit. No installer script or relaunch is used.",()->"DOWNLOAD",()->PulseUpdater.download());
         action("cancel","Cancel queued update","Keep using the installed version and discard its queued replacement.",()->"CANCEL UPDATE",()->PulseUpdater.cancel());
     }
+    @Override public void open(net.minecraft.client.Minecraft mc){mc.gui.setScreen(new ultrafps.pulse.screen.PulseMenuScreen(mc.gui.screen(),this));}
     @Override public boolean toggleable(){return false;}
     @Override public boolean usesKey(){return false;}
     public static void register(){instance=Pulse.add(new UpdatesModule());PulseUpdater.register();}

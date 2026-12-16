@@ -94,7 +94,7 @@ public abstract class PhoneWebApp extends GameApp {
     }
     private static int pixelX(double x){return Math.clamp((int)Math.round(x*2),0,WebProtocol.WIDTH-1);}
     private static int pixelY(double y){return Math.clamp((int)Math.round((y-TOP)*2),0,WebProtocol.HEIGHT-1);}
-    @Override public void onScroll(double dy){WebProcess b=browser;if(b!=null)b.wheel(pixelX(pointerX),pixelY(pointerY),(int)Math.clamp(-dy*65,-936,936));}
+    @Override public void onScroll(double dy){WebProcess b=browser;if(b!=null)b.wheel(pixelX(pointerX),pixelY(pointerY),(int)Math.clamp(dy*2,-936,936));}
     @Override public boolean charTyped(char value){if(browser==null||Character.isISOControl(value))return false;browser.text(Character.toString(value));return true;}
     @Override public boolean keyPressed(int key,int mods){
         if(browser==null)return false;

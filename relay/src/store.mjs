@@ -17,9 +17,9 @@ export class RelayStore {
   meta(key){return this.rows('SELECT value, updated FROM relay_meta WHERE key = ?',key)[0]??null;}
   saveMeta(key,value,now){this.sql.exec('INSERT INTO relay_meta (key,value,updated) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated=excluded.updated',key,JSON.stringify(value),now);}
   profile(uuid,now){const row=this.rows('SELECT name, expires FROM relay_profiles WHERE uuid = ?',uuid)[0];return row&&row.expires>now?row:null;}
-  saveProfile(uuid,name,now){
+  saveProfile(uuid,name,now,notAfter=now+LIMITS.cacheMs){
     if(!this.rows('SELECT uuid FROM relay_profiles WHERE uuid = ?',uuid).length&&this.rows('SELECT COUNT(*) AS n FROM relay_profiles')[0].n>=LIMITS.accounts)this.sql.exec('DELETE FROM relay_profiles WHERE uuid IN (SELECT uuid FROM relay_profiles ORDER BY updated ASC,uuid ASC LIMIT 1)');
-    this.sql.exec('INSERT INTO relay_profiles (uuid,name,expires,updated) VALUES (?,?,?,?) ON CONFLICT(uuid) DO UPDATE SET name=excluded.name,expires=excluded.expires,updated=excluded.updated',uuid,name,now+LIMITS.cacheMs,now);
+    this.sql.exec('INSERT INTO relay_profiles (uuid,name,expires,updated) VALUES (?,?,?,?) ON CONFLICT(uuid) DO UPDATE SET name=excluded.name,expires=excluded.expires,updated=excluded.updated',uuid,name,Math.min(now+LIMITS.cacheMs,notAfter),now);
   }
   rates(uuid){const row=this.rows('SELECT state FROM relay_rates WHERE uuid = ?',uuid)[0];if(!row)return {};try{return JSON.parse(row.state);}catch{return {};}}
   saveRates(uuid,state,now){

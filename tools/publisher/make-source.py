@@ -9,18 +9,22 @@ version = json.loads((root / 'src/base/resources/fabric.mod.json').read_bytes())
 excluded = {'CasesApp.java', 'HiLoApp.java', 'HiLoState.java', 'BlockCases.java',
             'PokerClient.java', 'PokerHand.java', 'PokerCards.java', 'WalletTransfers.java', 'PhoneGameChecks.java'}
 entries = {}
-for folder in ('src/base', 'src/main', 'src/test', 'companion/src', 'tools/phone-web', 'relay/src', 'relay/test'):
+for folder in ('src/base', 'src/main', 'src/test', 'companion/src', 'tools/phone-web', 'tools/relay', 'relay/src', 'relay/test'):
     for file in sorted((root / folder).rglob('*')):
         if file.is_file() and not file.is_symlink() and file.name not in excluded and file.suffix not in ('.class', '.exe', '.jar'):
             entries[file.relative_to(root).as_posix()] = file.read_bytes()
 for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java',
              'tools/publisher/build.ps1', 'tools/publisher/make-source.py',
+             'tools/publisher/upload_release.py', 'tools/publisher/test_upload_release.py',
+             '.github/workflows/publish-release.yml', '.github/workflows/refresh-mojang-keys.yml',
+             'relay/mojang-player-keys.json',
              'vendor/security-dependencies.json', 'vendor/Gson-LICENSE.txt',
              'vendor/BreakInfinity-LICENSE.txt', 'vendor/BreakInfinity-0.2.0.pom',
              'vendor/Atkinson-Hyperlegible-OFL.txt', 'Pulse-UPDATES.md', 'Pulse-5.31-RELEASE.md',
              'vendor/phone-web-lock.json', 'relay/package.json', 'relay/wrangler.toml', 'relay/README.md', 'relay/PROTOCOL.md',
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
+             'Pulse-5.33.2-RELEASE.md', 'Pulse-5.33.2-GAMES.md', 'Pulse-5.33.2-SECURITY.md',
              'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
@@ -37,7 +41,7 @@ For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from i
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
 the three required Microsoft DLL hashes and compiles only the four listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone533/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone535/web-build-stream (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
 per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.

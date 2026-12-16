@@ -23,13 +23,14 @@ public final class PhoneHook extends Module {
     public final Setting.Bool gameMotion=bool("gameMotion","Game animations","Show card movement, hit reactions and impact effects. Turn off for reduced motion; action notices remain visible.",true);
     public final Setting.Key accept=keySetting("accept","Accept call key","Answer and pull out your held phone.",com.mojang.blaze3d.platform.InputConstants.KEY_F8);
     public final Setting.Key decline=keySetting("decline","Decline / end key","Decline an invitation or end your current call.",com.mojang.blaze3d.platform.InputConstants.KEY_F9);
-    public PhoneHook(){super("phone","Phone","A real held 3D phone by Zeffut. Add a friend in Contacts, then call them across Minecraft servers. Both players need MC Phone; the Minecraft server needs no phone plugin.",Items.SPYGLASS,true,-1);action("open","Pull out phone","Z also opens the phone. Down arrow focuses it for mouse controls.",()->"OPEN",()->open(Minecraft.getInstance()));}
+    public PhoneHook(){super("phone","Phone","A real held 3D phone by Zeffut. Add a friend in Contacts, then call them across Minecraft servers. Both players need MC Phone; the Minecraft server needs no phone plugin.",Items.SPYGLASS,true,-1);action("open","Pull out phone","When Phone is on, Z opens it and Down arrow focuses it. Turn this card off to disable phone opening.",()->"OPEN",()->open(Minecraft.getInstance()));}
     public static boolean installed(){return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("mcphone");}
     public static boolean leftPhone(){var player=Minecraft.getInstance().player;return player==null||player.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT;}
-    @Override public boolean toggleable(){return false;}
+    @Override public boolean toggleable(){return true;}
+    @Override protected void onDisable(){if(!installed())return;PhoneState.setOpen(false);var mc=Minecraft.getInstance();var screen=mc.gui.screen();if(screen!=null&&screen.getClass().getName().equals("fr.zeffut.mcphone.client.PhoneScreen"))mc.gui.setScreen(null);}
     @Override public String keyLabel(){return "Pull out phone key";}
     @Override public void onKey(Minecraft mc){if(installed()&&PhoneState.isOpen())PhoneState.setOpen(false);else open(mc);}
-    @Override public void open(Minecraft mc){if(!installed()){Pulse.toast("Run the Pulse installer to add MC Phone",false);return;}if(mc.player==null){Pulse.toast("Join a world to pull out your phone",false);return;}mc.gui.setScreen(null);PhoneState.setOpen(true);PhoneState.setFocused(false);if(inCall())PhoneOS.get().restoreCall();}
+    @Override public void open(Minecraft mc){if(!active())return;if(!installed()){Pulse.toast("Run the Pulse installer to add MC Phone",false);return;}if(mc.player==null){Pulse.toast("Join a world to pull out your phone",false);return;}mc.gui.setScreen(null);PhoneState.setOpen(true);PhoneState.setFocused(false);if(inCall())PhoneOS.get().restoreCall();}
     public static boolean inCall(){return installed()&&Calls.get().current()!=null&&Calls.get().current().connected();}
     public static boolean callMic(){return inCall()&&!Calls.get().voice().muted();}
     public static boolean key(int key){if(!installed()||instance==null)return false;Calls c=Calls.get();if(key==instance.accept.v&&c.incoming()!=null){c.answer();instance.open(Minecraft.getInstance());PhoneOS.get().restoreCall();return true;}if(key==instance.decline.v&&c.state()!=Calls.State.NONE){if(c.incoming()!=null)c.decline();else c.hangup();return true;}return false;}
