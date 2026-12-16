@@ -17,13 +17,10 @@ function publicBytes(value){
   return Uint8Array.from(binary,c=>c.charCodeAt(0));
 }
 async function sha256(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');}
-
-/** A dated public issuer snapshot, never a source of client-supplied trust keys. */
-export async function validateSnapshot(body,{now=Date.now(),minimumObservedAt=0,importKeys}={}){
-  exact(body,['schema','source','observedAt','notAfter','registrySha256','playerCertificateKeys']);
-  if(body.schema!==1||body.source!==SNAPSHOT_SOURCE||!integer(now)||!integer(minimumObservedAt)||typeof importKeys!=='function'||!integer(body.observedAt)||!integer(body.notAfter)||body.observedAt>now||body.observedAt<minimumObservedAt||body.notAfter-body.observedAt!==SNAPSHOT_MAX_AGE_MS||now>=body.notAfter||typeof body.registrySha256!=='string'||!HASH.test(body.registrySha256)||!Array.isArray(body.playerCertificateKeys)||body.playerCertificateKeys.length<1||body.playerCertificateKeys.length>8)reject();
+async function category(rows,importKeys){
+  if(!Array.isArray(rows)||rows.length<1||rows.length>8)reject();
   const publicKeys=[],seen=new Set();
-  for(const row of body.playerCertificateKeys){
+  for(const row of rows){
     exact(row,['publicKey','sha256']);const bytes=publicBytes(row.publicKey);
     if(typeof row.sha256!=='string'||!HASH.test(row.sha256)||seen.has(row.publicKey)||await sha256(bytes)!==row.sha256)reject();
     seen.add(row.publicKey);publicKeys.push(row.publicKey);
@@ -31,7 +28,15 @@ export async function validateSnapshot(body,{now=Date.now(),minimumObservedAt=0,
   const values=await importKeys(publicKeys.slice());
   if(!Array.isArray(values)||values.length!==publicKeys.length)reject();
   for(const key of values)if(key?.type!=='public'||key?.algorithm?.name!=='RSASSA-PKCS1-v1_5'||key?.algorithm?.hash?.name!=='SHA-1'||!Number.isSafeInteger(key.algorithm.modulusLength)||key.algorithm.modulusLength<2048||key.algorithm.modulusLength>4096||key.usages?.length!==1||key.usages[0]!=='verify')reject();
-  return Object.freeze({source:'mirror',observedAt:body.observedAt,notAfter:body.notAfter,registrySha256:body.registrySha256,publicKeys:Object.freeze(publicKeys),values:Object.freeze(values.slice())});
+  return {publicKeys:Object.freeze(publicKeys),values:Object.freeze(values.slice())};
+}
+
+/** A dated public issuer snapshot. Certificate and profile-property trust stay separate. */
+export async function validateSnapshot(body,{now=Date.now(),minimumObservedAt=0,importKeys}={}){
+  exact(body,['schema','source','observedAt','notAfter','registrySha256','playerCertificateKeys','profilePropertyKeys']);
+  if(body.schema!==2||body.source!==SNAPSHOT_SOURCE||!integer(now)||!integer(minimumObservedAt)||typeof importKeys!=='function'||!integer(body.observedAt)||!integer(body.notAfter)||body.observedAt>now||body.observedAt<minimumObservedAt||body.notAfter-body.observedAt!==SNAPSHOT_MAX_AGE_MS||now>=body.notAfter||typeof body.registrySha256!=='string'||!HASH.test(body.registrySha256))reject();
+  const player=await category(body.playerCertificateKeys,importKeys),property=await category(body.profilePropertyKeys,importKeys);
+  return Object.freeze({source:'mirror',observedAt:body.observedAt,notAfter:body.notAfter,registrySha256:body.registrySha256,publicKeys:player.publicKeys,values:player.values,propertyPublicKeys:property.publicKeys,propertyValues:property.values});
 }
 
 /** Only availability failures permit mirror fallback; malformed content and redirects do not. */
