@@ -1,0 +1,25 @@
+name: Publish verified Pulse release
+on:
+  push:
+    branches: [main]
+    paths: ['release-uploads/*.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pulse-release-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'ryrythebest27/pulse-updates'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify public release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publisher/upload_release.py release-uploads/v5.31.0.json
+
