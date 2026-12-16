@@ -31,10 +31,10 @@ namespace Pulse.PhoneWeb {
             var match=(Dictionary<string,object>)json.DeserializeObject(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.querySelector",json.Serialize(new Dictionary<string,object>{{"nodeId",root["nodeId"]},{"selector",selector}})));
             var node=(Dictionary<string,object>)json.DeserializeObject(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.getOuterHTML",json.Serialize(new Dictionary<string,object>{{"nodeId",match["nodeId"]}})));return (string)node["outerHTML"];
         }
-        private Task Input(string text){return WebInput.Apply(view.CoreWebView2,WebCommand.Parse(Encoding.UTF8.GetBytes(text)));}
+        private Task Input(string text){return WebInput.Apply(view.CoreWebView2,WebCommand.Parse(Encoding.UTF8.GetBytes(text)),view.ZoomFactor);}
         private async Task Run(){
             try{
-                var env=await CoreWebView2Environment.CreateAsync(null,profile,new CoreWebView2EnvironmentOptions());await view.EnsureCoreWebView2Async(env);view.ZoomFactor=WebPolicy.Zoom;var core=view.CoreWebView2;
+                var env=await CoreWebView2Environment.CreateAsync(null,profile,new CoreWebView2EnvironmentOptions());await view.EnsureCoreWebView2Async(env);view.ZoomFactor=WebPolicy.ZoomFor("krillion");var core=view.CoreWebView2;
                 core.PermissionRequested+=delegate(object sender,CoreWebView2PermissionRequestedEventArgs e){e.State=CoreWebView2PermissionState.Deny;};core.ScreenCaptureStarting+=delegate(object sender,CoreWebView2ScreenCaptureStartingEventArgs e){e.Cancel=true;e.Handled=true;};core.NewWindowRequested+=delegate(object sender,CoreWebView2NewWindowRequestedEventArgs e){e.Handled=true;};core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);core.WebResourceRequested+=delegate(object sender,CoreWebView2WebResourceRequestedEventArgs e){e.Response=env.CreateWebResourceResponse(new MemoryStream(new byte[0]),403,"Blocked","");};
                 await core.CallDevToolsProtocolMethodAsync("Emulation.setFocusEmulationEnabled","{\"enabled\":true}");
                 var done=new TaskCompletionSource<bool>();core.NavigationCompleted+=delegate{done.TrySetResult(true);};

@@ -12,7 +12,7 @@ For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from i
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
 the three required Microsoft DLL hashes and compiles only the four listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone536/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone537/web-build (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
 per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.

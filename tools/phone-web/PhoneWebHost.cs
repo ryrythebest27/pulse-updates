@@ -61,7 +61,7 @@ namespace Pulse.PhoneWeb {
             try{
                 var options=new CoreWebView2EnvironmentOptions();options.AllowSingleSignOnUsingOSPrimaryAccount=false;
                 environment=await CoreWebView2Environment.CreateAsync(null,profile,options);await web.EnsureCoreWebView2Async(environment);
-                web.ZoomFactor=WebPolicy.Zoom;
+                web.ZoomFactor=WebPolicy.ZoomFor(app);
                 var core=web.CoreWebView2;var settings=core.Settings;
                 settings.AreHostObjectsAllowed=false;settings.IsWebMessageEnabled=false;settings.AreDevToolsEnabled=false;settings.AreDefaultContextMenusEnabled=false;settings.AreBrowserAcceleratorKeysEnabled=false;settings.IsStatusBarEnabled=false;settings.AreDefaultScriptDialogsEnabled=false;settings.IsPasswordAutosaveEnabled=false;settings.IsGeneralAutofillEnabled=false;
                 core.IsMuted=true;
@@ -128,7 +128,7 @@ namespace Pulse.PhoneWeb {
                 case "reload":core.Reload();break;
                 case "route":core.Navigate(WebPolicy.Route(app,command.Text));break;
                 case "mute":core.IsMuted=command.Value;break;
-                case "text":case "key":case "click":case "wheel":await WebInput.Apply(core,command);break;
+                case "text":case "key":case "click":case "wheel":await WebInput.Apply(core,command,web.ZoomFactor);break;
             }captureBudget.RequestRefresh(captureClock.ElapsedMilliseconds);
         }
         private void Status(string state,string code){byte[] value=Encoding.UTF8.GetBytes("{\"state\":\""+state+"\",\"code\":\""+code+"\"}");lock(outputLock){lastState=state;lastCode=code;lastStatus=captureClock.ElapsedMilliseconds;while(statuses.Count>=12)statuses.Dequeue();statuses.Enqueue(value);Monitor.PulseAll(outputLock);}}

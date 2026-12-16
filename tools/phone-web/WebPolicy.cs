@@ -10,7 +10,7 @@ using System.Runtime.InteropServices;
 namespace Pulse.PhoneWeb {
     internal static class WebPolicy {
         internal const int Width=560,Height=936,MaxCommand=4096,MaxFrame=4*1024*1024;
-        internal const double Zoom=1.75;
+        internal static double ZoomFor(string app) { if(app=="tiktok")return 1.0;if(app=="krillion")return 1.75;throw new InvalidDataException("Unknown web app"); }
         internal static string Home(string app) { if(app=="tiktok")return "https://www.tiktok.com/foryou";if(app=="krillion")return "https://krillion.io/";throw new InvalidDataException("Unknown web app"); }
         internal static string Route(string app,string route) { if(route=="home")return Home(app);if(app=="krillion"&&route=="party")return "https://krillion.io/party";throw new InvalidDataException("Unknown page"); }
         internal static bool PublicAddress(IPAddress address) {
