@@ -15,7 +15,7 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Pulse.PhoneWeb {
     internal sealed class PhoneWebHost:Form {
         private readonly string app,profile;
-        private bool fullWebsite;private string desktopUserAgent;
+        private bool fullWebsite;private string desktopUserAgent;private string requestedPage="";private ulong pageNavigationId;private bool requestedPageReady;private long pageGesture=-1;
         private readonly WebUpload upload=new WebUpload();private readonly PhotoSelection photo=new PhotoSelection();private Func<Task<string>> photoSelector=null;private long documentEpoch,lastGesture=-1;
         private readonly int lifetime;
         private readonly WebView2 web=new WebView2();
@@ -78,10 +78,10 @@ namespace Pulse.PhoneWeb {
                 core.BasicAuthenticationRequested+=delegate(object sender,CoreWebView2BasicAuthenticationRequestedEventArgs e){e.Cancel=true;};
                 core.ServerCertificateErrorDetected+=delegate(object sender,CoreWebView2ServerCertificateErrorDetectedEventArgs e){e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;Status("blocked","certificate-rejected");};
                 core.SaveAsUIShowing+=delegate(object sender,CoreWebView2SaveAsUIShowingEventArgs e){e.SuppressDefaultDialog=true;e.Cancel=true;};
-                core.SourceChanged+=delegate{InvalidateUpload();};
-                core.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){InvalidateUpload();if(!WebPolicy.TopLevel(app,e.Uri)){e.Cancel=true;Status("blocked","official-pages-only");}else Status("loading",PageCode());};
+                core.SourceChanged+=SourceChanged;
+                core.NavigationStarting+=NavigationStarting;
                 core.FrameNavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){if(e.Uri!="about:blank"&&!WebPolicy.PublicHttps(e.Uri)&&!(e.Uri.StartsWith("blob:https://",StringComparison.Ordinal)&&WebPolicy.TopLevel(app,e.Uri.Substring(5))))e.Cancel=true;};
-                core.NavigationCompleted+=async delegate(object sender,CoreWebView2NavigationCompletedEventArgs e){if(closing||stopped)return;if(!e.IsSuccess){if(NavigationCanceled(e.IsSuccess,e.WebErrorStatus))return;Fatal("site-load-failed");return;}Status("ready",PageCode());captureBudget.RequestRefresh(captureClock.ElapsedMilliseconds);if(app=="tiktok")await SyncTikTokAudio();await StartStream();};
+                core.NavigationCompleted+=async delegate(object sender,CoreWebView2NavigationCompletedEventArgs e){if(closing||stopped)return;if(!e.IsSuccess){if(NavigationCanceled(e.IsSuccess,e.WebErrorStatus))return;Fatal("site-load-failed");return;}CompleteNavigation(e.NavigationId);captureBudget.RequestRefresh(captureClock.ElapsedMilliseconds);if(app=="tiktok")await SyncTikTokAudio();await StartStream();};
                 core.ProcessFailed+=delegate{Status("error","browser-process-stopped");RequestClose();};
                 core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All,CoreWebView2WebResourceRequestSourceKinds.All);
                 core.WebResourceRequested+=Resource;
@@ -132,12 +132,32 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
             if(app!="tiktok"||closing||stopped)return;
             try{await web.CoreWebView2.ExecuteScriptAsync("(()=>{const b=window.__pulsePhoneAudioV1;if(b&&typeof b.set==='function')b.set("+(audible?"true":"false")+");})()");}catch{}
         }
+        private void PageIntent(string value){requestedPage=value;pageNavigationId=0;requestedPageReady=false;pageGesture=-1;}
+        private string OpeningCode(){return requestedPage.Length==0?PageCode():requestedPage+"-opening";}
+        private void PageZoom(string source){if(app=="tiktok")web.ZoomFactor=WebPolicy.PageZoom(app,fullWebsite?"full":"phone",source);}
+        private void SourceChanged(object sender,CoreWebView2SourceChangedEventArgs e){
+            InvalidateUpload();if(closing||stopped)return;var core=web.CoreWebView2;PageZoom(core.Source);
+            if(!e.IsNewDocument&&requestedPage.Length!=0&&pageNavigationId!=0){
+                long now=captureClock.ElapsedMilliseconds;bool recent=pageGesture>=0&&now>=pageGesture&&now-pageGesture<=750;
+                if(requestedPageReady&&recent&&WebPolicy.PageIntent(app,core.Source)!=requestedPage&&!WebPolicy.LoginPage(app,core.Source)){PageIntent("");Status("ready",PageCode());}
+                else{requestedPageReady=WebPolicy.PageIntent(app,core.Source)==requestedPage;Status("ready",WebPolicy.RouteOutcome(app,requestedPage,core.Source));}
+            }
+        }
+        private void NavigationStarting(object sender,CoreWebView2NavigationStartingEventArgs e){
+            InvalidateUpload();if(!WebPolicy.TopLevel(app,e.Uri)){e.Cancel=true;Status("blocked","official-pages-only");return;}
+            if(requestedPageReady&&e.IsUserInitiated&&!e.IsRedirected&&WebPolicy.PageIntent(app,e.Uri)!=requestedPage&&!WebPolicy.LoginPage(app,e.Uri))PageIntent("");
+            PageZoom(e.Uri);if(requestedPage.Length!=0&&(pageNavigationId!=0||WebPolicy.PageIntent(app,e.Uri)==requestedPage))pageNavigationId=e.NavigationId;Status("loading",OpeningCode());
+        }
+        private void CompleteNavigation(ulong id){
+            if(requestedPage.Length!=0){if(pageNavigationId==0||id!=pageNavigationId)return;requestedPageReady=WebPolicy.PageIntent(app,web.CoreWebView2.Source)==requestedPage;Status("ready",WebPolicy.RouteOutcome(app,requestedPage,web.CoreWebView2.Source));}
+            else Status("ready",PageCode());
+        }
         private string PageCode(){return app=="tiktok"?(fullWebsite?"official-full":"official-phone"):"official-site";}
         private async Task SetTikTokView(string view,bool navigate){
-            double zoom=WebPolicy.ViewZoom(app,view);var core=web.CoreWebView2;string target=navigate?WebPolicy.ViewTarget(app,view,core.Source):null;
-            fullWebsite=view=="full";web.ZoomFactor=zoom;
+            WebPolicy.ViewZoom(app,view);var core=web.CoreWebView2;string target=navigate?WebPolicy.ViewTarget(app,view,core.Source):null;
+            fullWebsite=view=="full";web.ZoomFactor=WebPolicy.PageZoom(app,view,target??core.Source);
             if(fullWebsite)await ConfigureTikTokDesktop(core,environment.BrowserVersionString,desktopUserAgent);else await ConfigureTikTokMobile(core,environment.BrowserVersionString);
-            if(navigate){Status("loading",PageCode());core.Navigate(target);}
+            if(navigate){PageIntent(view=="full"?WebPolicy.PageIntent(app,target):"");Status("loading",OpeningCode());core.Navigate(target);}
         }
         internal static async Task ConfigureTikTokDesktop(CoreWebView2 core,string browserVersion,string originalUserAgent){
             if(core==null||string.IsNullOrEmpty(browserVersion)||string.IsNullOrEmpty(originalUserAgent)||originalUserAgent.Length>1024)throw new InvalidDataException("Desktop browser presentation unavailable");
@@ -166,21 +186,20 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         }
         private bool PhotoContext(long lease,long epoch,string document){return !closing&&!stopped&&photo.Current(lease)&&documentEpoch==epoch&&web.CoreWebView2!=null&&web.CoreWebView2.Source==document&&WebPolicy.MessagesPage(app,document);}
         private async Task SelectPhoto(int node,string frame,string document,long epoch){
-            long lease=photo.Begin();bool clear=false;
+            long lease=photo.Begin();
             try{
                 if(!await EligiblePhotoInput(node,frame)||!PhotoContext(lease,epoch,document)||upload.Pending)throw new InvalidDataException("Manual image selection required");
-                string selected=photoSelector==null?photo.SelectDialog(lease):await photoSelector();
+                Status("ready","photo-selecting");string selected=photoSelector==null?photo.SelectDialog(lease):await photoSelector();
                 if(!PhotoContext(lease,epoch,document))return;
-                if(string.IsNullOrEmpty(selected)){clear=true;Status("ready","photo-canceled");}
-                else{
-                    string path;using(var image=PhotoSelection.OpenImage(selected,out path)){
-                        if(!await EligiblePhotoInput(node,frame)||!PhotoContext(lease,epoch,document)||upload.Pending)throw new InvalidDataException("Photo document changed");
-                        await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new Dictionary<string,object>{{"files",new[]{path}},{"backendNodeId",node}}));
-                    }if(PhotoContext(lease,epoch,document))Status("ready","photo-selected");
-                }
-            }catch{if(PhotoContext(lease,epoch,document)){clear=true;Status("blocked","photo-invalid-image");}}
+                if(string.IsNullOrEmpty(selected)){Status("ready","photo-canceled");return;}
+                string path;FileStream image;
+                try{image=PhotoSelection.OpenImage(selected,out path);}catch{if(PhotoContext(lease,epoch,document))Status("blocked","photo-invalid-image");return;}
+                using(image){
+                    if(!await EligiblePhotoInput(node,frame)||!PhotoContext(lease,epoch,document)||upload.Pending)throw new InvalidDataException("Photo document changed");
+                    await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new Dictionary<string,object>{{"files",new[]{path}},{"backendNodeId",node}}));
+                }if(PhotoContext(lease,epoch,document))Status("ready","photo-selected");
+            }catch{if(PhotoContext(lease,epoch,document))Status("blocked","photo-selection-unavailable");}
             finally{photo.Finish(lease);}
-            if(clear&&!closing&&!stopped&&epoch==documentEpoch&&web.CoreWebView2!=null&&web.CoreWebView2.Source==document)await ClearFileInput(node);
         }
         private async void FileChooser(object sender,CoreWebView2DevToolsProtocolEventReceivedEventArgs e){
             int node=0;bool accepted=false,messages=false;
@@ -238,14 +257,14 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         private async Task HandleCommand(WebCommand command){
             var core=web.CoreWebView2;
             if(photo.Active&&(command.Name=="text"||command.Name=="key"||command.Name=="click"||command.Name=="wheel"))return;
-            if(command.Name=="click"||command.Name=="key"&&command.Text=="ENTER")lastGesture=captureClock.ElapsedMilliseconds;
+            if(command.Name=="click"||command.Name=="key"&&command.Text=="ENTER"){lastGesture=captureClock.ElapsedMilliseconds;if(requestedPageReady)pageGesture=lastGesture;}
             switch(command.Name){
-                case "back":if(core.CanGoBack)core.GoBack();break;
-                case "reload":core.Reload();break;
-                case "route":{string target=WebPolicy.Route(app,command.Text);if(command.Text=="upload"||command.Text=="messages"||command.Text=="following")await SetTikTokView("full",false);core.Navigate(target);break;}
+                case "back":PageIntent("");if(core.CanGoBack)core.GoBack();break;
+                case "reload":PageIntent(WebPolicy.PageIntent(app,core.Source));Status("loading",OpeningCode());core.Reload();break;
+                case "route":{string target=WebPolicy.Route(app,command.Text);PageIntent("");if(command.Text=="upload"||command.Text=="messages"||command.Text=="following"||command.Text=="account")await SetTikTokView("full",false);PageIntent(command.Text=="messages"||command.Text=="account"?command.Text:"");Status("loading",OpeningCode());core.Navigate(target);break;}
                 case "upload":await SelectUpload(command);break;
-                case "view":await SetTikTokView(command.Text,true);break;
-                case "search":{string target=WebPolicy.Search(app,command.Text);await SetTikTokView("full",false);Status("loading",PageCode());core.Navigate(target);break;}
+                case "view":PageIntent("");await SetTikTokView(command.Text,true);break;
+                case "search":{string target=WebPolicy.Search(app,command.Text);PageIntent("");await SetTikTokView("full",false);Status("loading",PageCode());core.Navigate(target);break;}
                 case "mute":core.IsMuted=command.Value;audible=!command.Value;if(app=="tiktok")await SyncTikTokAudio();break;
                 case "wheel":if(app=="tiktok"&&!fullWebsite)await WebInput.Swipe(core,command,web.ZoomFactor);else await WebInput.Apply(core,command,web.ZoomFactor);break;
                 case "text":case "key":case "click":await WebInput.Apply(core,command,web.ZoomFactor);break;

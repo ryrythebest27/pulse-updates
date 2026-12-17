@@ -13,4 +13,8 @@ public final class TikTokSiteLinks {
         return URI.create("https://www.tiktok.com/search?q="+URLEncoder.encode(query.strip(),StandardCharsets.UTF_8));
     }
     public static URI upload(){return URI.create("https://www.tiktok.com/upload");}
+    public static URI messages(){return URI.create("https://www.tiktok.com/messages");}
+    public static URI settings(){return URI.create("https://www.tiktok.com/setting");}
+    /** Requested context selects a fixed page; it never becomes a URL/path. */
+    public static URI page(String query,String requestedRoute){return "messages".equals(requestedRoute)?messages():"account".equals(requestedRoute)?settings():page(query);}
 }

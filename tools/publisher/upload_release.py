@@ -48,13 +48,13 @@ def main():
     if os.environ.get('GITHUB_REPOSITORY') != REPO or not TOKEN:
         raise RuntimeError('Run only in the authorized repository release job')
     plan_path = Path(sys.argv[1])
-    if plan_path.as_posix() != 'release-uploads/v5.33.8.json' or plan_path.stat().st_size > 96 * 1024:
+    if plan_path.as_posix() != 'release-uploads/v5.33.9.json' or plan_path.stat().st_size > 96 * 1024:
         raise ValueError('Unexpected release plan')
     plan = json.loads(plan_path.read_text(encoding='utf-8'))
-    if plan['schema'] != 1 or plan['version'] != '5.33.8' or plan['tag'] != 'v5.33.8':
+    if plan['schema'] != 1 or plan['version'] != '5.33.9' or plan['tag'] != 'v5.33.9':
         raise ValueError('Wrong release version')
-    expected = {'pulse-5.33.8+26.3.jar', 'Pulse-5.33.8-source.zip',
-                'stockfish-18-corresponding-source.zip', 'pulse-5.33.8-update.json'}
+    expected = {'pulse-5.33.9+26.3.jar', 'Pulse-5.33.9-source.zip',
+                'stockfish-18-corresponding-source.zip', 'pulse-5.33.9-update.json'}
     assets = plan['assets']
     if len(assets) != 4 or {a['name'] for a in assets} != expected:
         raise ValueError('Unexpected asset names')
@@ -85,7 +85,7 @@ def main():
         if total != asset['size'] or digest(file) != asset['sha256']:
             raise ValueError('Reassembled asset hash mismatch')
         print('Verified', asset['name'], asset['sha256'], flush=True)
-    manifest_file = output / 'pulse-5.33.8-update.json'
+    manifest_file = output / 'pulse-5.33.9-update.json'
     envelope = json.loads(manifest_file.read_text(encoding='utf-8'))
     payload = json.loads(base64.b64decode(envelope['signed']))
     jar = next(a for a in assets if a['name'].endswith('.jar'))
@@ -128,7 +128,7 @@ def main():
         request('/releases/' + str(release['id']), 'PATCH', {'draft': False, 'make_latest': 'true'})
     # Publish the exact already-signed envelope only after all public release assets are confirmed.
     old = request('/contents/pulse-update.json', absent=True)
-    body = {'message': 'Publish verified signed Pulse 5.33.8 update manifest',
+    body = {'message': 'Publish verified signed Pulse 5.33.9 update manifest',
             'content': base64.b64encode(manifest_file.read_bytes()).decode(), 'branch': 'main'}
     if old:
         prior = base64.b64decode(old['content'])

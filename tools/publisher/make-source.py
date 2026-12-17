@@ -25,7 +25,7 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
              'Pulse-5.33.2-RELEASE.md', 'Pulse-5.33.2-GAMES.md', 'Pulse-5.33.2-SECURITY.md',
-             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.33.7-RELEASE.md', 'Pulse-5.33.8-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
+             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.33.7-RELEASE.md', 'Pulse-5.33.8-RELEASE.md', 'Pulse-5.33.9-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 for name in ('WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'WebUpload.cs', 'PhotoSelection.cs', 'PhoneWebHost.cs'):
     if 'tools/phone-web/' + name not in entries:
@@ -44,7 +44,7 @@ For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from i
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
 the three required Microsoft DLL hashes and compiles only the six listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone541/web-build-final-photo (never a profile).
+checks separately. Helper output belongs in .work/phone542/web-build-final (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
 per-file hashes and the six source hashes. package_mod.py rejects an unreviewed change.

@@ -17,14 +17,14 @@ spec.loader.exec_module(publisher)
 
 class PublisherChecks(unittest.TestCase):
     def fixture(self, directory):
-        names = ['pulse-5.33.8+26.3.jar', 'Pulse-5.33.8-source.zip',
-                 'stockfish-18-corresponding-source.zip', 'pulse-5.33.8-update.json']
+        names = ['pulse-5.33.9+26.3.jar', 'Pulse-5.33.9-source.zip',
+                 'stockfish-18-corresponding-source.zip', 'pulse-5.33.9-update.json']
         contents = [b'example client bytes', b'example Pulse source', b'example corresponding source']
-        payload = {'version': '5.33.8', 'fileName': names[0], 'sha256': hashlib.sha256(contents[0]).hexdigest(),
-                   'size': len(contents[0]), 'url': f'https://github.com/{publisher.REPO}/releases/download/v5.33.8/{names[0]}'}
+        payload = {'version': '5.33.9', 'fileName': names[0], 'sha256': hashlib.sha256(contents[0]).hexdigest(),
+                   'size': len(contents[0]), 'url': f'https://github.com/{publisher.REPO}/releases/download/v5.33.9/{names[0]}'}
         contents.append(json.dumps({'signed': base64.b64encode(json.dumps(payload).encode()).decode(),
                                     'signature': 'locally-verified-before-transport'}).encode())
-        plan = {'schema': 1, 'version': '5.33.8', 'tag': 'v5.33.8', 'releaseId': 42, 'assets': []}
+        plan = {'schema': 1, 'version': '5.33.9', 'tag': 'v5.33.9', 'releaseId': 42, 'assets': []}
         blobs = {}
         for name, data in zip(names, contents):
             sha = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
@@ -32,7 +32,7 @@ class PublisherChecks(unittest.TestCase):
             plan['assets'].append({'name': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'chunks': [sha]})
         folder = directory / 'release-uploads'
         folder.mkdir()
-        file = folder / 'v5.33.8.json'
+        file = folder / 'v5.33.9.json'
         file.write_text(json.dumps(plan))
         return plan, blobs
 
@@ -45,11 +45,11 @@ class PublisherChecks(unittest.TestCase):
                 plan['releaseId'] = 0
                 plan['sourceCommit'] = '1' * 40
                 plan['notes'] = 'Reviewed release notes.'
-                (directory / 'release-uploads/v5.33.8.json').write_text(json.dumps(plan))
+                (directory / 'release-uploads/v5.33.9.json').write_text(json.dumps(plan))
             if mode == 'tampered':
                 blobs[plan['assets'][0]['chunks'][0]]['content'] = base64.b64encode(b'changed').decode()
                 blobs[plan['assets'][0]['chunks'][0]]['size'] = 7
-            release = {'id': 42, 'tag_name': 'v5.33.8', 'draft': True, 'assets': []}
+            release = {'id': 42, 'tag_name': 'v5.33.9', 'draft': True, 'assets': []}
             if mode == 'occupied':
                 release['assets'] = [{'name': plan['assets'][0]['name'], 'size': 1, 'digest': 'sha256:' + '0' * 64}]
 
@@ -57,7 +57,7 @@ class PublisherChecks(unittest.TestCase):
                 calls.append((path, method))
                 if path.startswith('/git/blobs/'):
                     return blobs[path.rsplit('/', 1)[1]]
-                if path == '/releases/tags/v5.33.8':
+                if path == '/releases/tags/v5.33.9':
                     self.assertTrue(absent)
                     return None
                 if path == '/releases' and method == 'POST':
@@ -76,12 +76,12 @@ class PublisherChecks(unittest.TestCase):
                 if path == '/contents/pulse-update.json' and method == 'PUT':
                     self.assertFalse(release['draft'])
                     envelope = base64.b64decode(data['content'])
-                    self.assertEqual(envelope, (directory / 'release-output/pulse-5.33.8-update.json').read_bytes())
+                    self.assertEqual(envelope, (directory / 'release-output/pulse-5.33.9-update.json').read_bytes())
                     return {}
                 raise AssertionError('Unexpected API call ' + path)
 
             def gh(args, **kwargs):
-                self.assertEqual(args[:4], ['gh', 'release', 'upload', 'v5.33.8'])
+                self.assertEqual(args[:4], ['gh', 'release', 'upload', 'v5.33.9'])
                 file = directory / args[4]
                 asset = next(a for a in plan['assets'] if a['name'] == file.name)
                 self.assertEqual(publisher.digest(file), asset['sha256'])
@@ -92,7 +92,7 @@ class PublisherChecks(unittest.TestCase):
             previous = Path.cwd()
             try:
                 os.chdir(directory)
-                with patch.dict(os.environ, {'GITHUB_REPOSITORY': publisher.REPO}), patch.object(publisher, 'TOKEN', 'test-only'), patch.object(publisher, 'request', api), patch.object(publisher.subprocess, 'run', gh), patch('sys.argv', ['upload_release.py', 'release-uploads/v5.33.8.json']), contextlib.redirect_stdout(io.StringIO()):
+                with patch.dict(os.environ, {'GITHUB_REPOSITORY': publisher.REPO}), patch.object(publisher, 'TOKEN', 'test-only'), patch.object(publisher, 'request', api), patch.object(publisher.subprocess, 'run', gh), patch('sys.argv', ['upload_release.py', 'release-uploads/v5.33.9.json']), contextlib.redirect_stdout(io.StringIO()):
                     if mode in ('valid', 'create'):
                         publisher.main()
                     else:

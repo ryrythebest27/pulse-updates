@@ -20,6 +20,7 @@ public final class WebProcess implements AutoCloseable {
     private volatile String uploadTicket="";
     private String consumedUpload="";
     private volatile long lastOutput=System.currentTimeMillis(),sequence;
+    private volatile long statusSequence;
     private final Thread reader,writer;
     public static boolean disabled(){return Boolean.getBoolean("pulse.web.disabled");}
     WebProcess(Path executable,Path profile,String app,int lifetime)throws IOException {
@@ -38,10 +39,12 @@ public final class WebProcess implements AutoCloseable {
     public long sequence(){return sequence;}
     public String state(){return state;}
     public String code(){return code;}
+    public long statusSequence(){return statusSequence;}
     public String uploadTicket(){return uploadTicket;}
     synchronized void acceptStatus(String nextState,String nextCode){
         if(closed){uploadTicket="";return;}
-        state=nextState;code=nextCode;String ticket=WebProtocol.uploadTicket(nextState,nextCode);
+        boolean changed=!Objects.equals(state,nextState)||!Objects.equals(code,nextCode);state=nextState;code=nextCode;if(changed)statusSequence++;
+        String ticket=WebProtocol.uploadTicket(nextState,nextCode);
         if(!ticket.isEmpty()){if(!ticket.equals(consumedUpload))uploadTicket=ticket;}
         else if("error".equals(nextState)||Set.of("upload-selected","upload-canceled","upload-expired","upload-invalid-video").contains(nextCode))uploadTicket="";
     }
