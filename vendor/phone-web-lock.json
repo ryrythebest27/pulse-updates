@@ -1,16 +1,17 @@
 {
-  "manifestSha256": "a3dbdaa60a3844b2784df2adc184f21ea0bccaddf888444d312d54acbdbef6e8",
+  "manifestSha256": "9707d64e5ee4753fb1f66ff5fe38e47868a9db9d3ad7b87429ee98329bca87bf",
   "sourceSha256": {
-    "WebPolicy.cs": "19e2cd11a5dc9c0eae94d181dcb63a0894b52c97e2da73ff79011032b1f3e7eb",
-    "WebWire.cs": "86cda7313a69bb925412186af0f2d4e93d32f40a016dc59c66f9345975bed1ab",
-    "WebInput.cs": "9694abee23f5e0e0b4948f4cc023b29b4d55430418d8e8499e0a921463c647bc",
-    "PhoneWebHost.cs": "b9c20f2666b2552c9ec13b2cd13c65321b75c4a67ca7a83574da9f2d1f2f4909",
-    "WebUpload.cs": "9dbc1a8b60e1dbbe27a7e2d2bab1b81e363253b269ee0c1b8b2e7c59875176af"
+    "WebPolicy.cs": "96652aa6e942ef1878227f6042a039b606bcb21cb27e034c177fcaef26c3ea18",
+    "WebWire.cs": "a885d86bb517d750a9e506bd863d8a2bb6769ee3c833312afdc312eacbdc5a4f",
+    "WebInput.cs": "711a00f63384b9825ec972e5efd04850b9333d93d31e5c4449a5e3a2a0bad0ff",
+    "PhoneWebHost.cs": "4e1b7f1d4c5b527f99747ca2bf09a35462a973ed06ccd5f94d45963fab8f36d5",
+    "WebUpload.cs": "9dbc1a8b60e1dbbe27a7e2d2bab1b81e363253b269ee0c1b8b2e7c59875176af",
+    "PhotoSelection.cs": "2915e6987b41638ccf320549023165a4f5551834ee5f0de1b766f1439f428963"
   },
   "files": {
     "PulsePhoneWeb.exe": {
-      "sha256": "989d2411c84d9899d9d21e4a9ef3acb075456bfd0ef1929741e82bcc0e64c4b9",
-      "size": 86016
+      "sha256": "b8085bcccb4c10d7c035392b681822707fcb60ec3cfff911a668537d475f3a3a",
+      "size": 98816
     },
     "Microsoft.Web.WebView2.Core.dll": {
       "sha256": "e0d7ce1a7cd11f5ba3ca15986eef8fee405b40b72aa69d0fa98030baa910b9e7",

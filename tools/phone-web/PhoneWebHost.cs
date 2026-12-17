@@ -16,7 +16,7 @@ namespace Pulse.PhoneWeb {
     internal sealed class PhoneWebHost:Form {
         private readonly string app,profile;
         private bool fullWebsite;private string desktopUserAgent;
-        private readonly WebUpload upload=new WebUpload();private long documentEpoch,lastGesture=-1;
+        private readonly WebUpload upload=new WebUpload();private readonly PhotoSelection photo=new PhotoSelection();private Func<Task<string>> photoSelector=null;private long documentEpoch,lastGesture=-1;
         private readonly int lifetime;
         private readonly WebView2 web=new WebView2();
         private readonly Queue<WebCommand> commands=new Queue<WebCommand>();
@@ -147,7 +147,7 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
             await core.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride",new JavaScriptSerializer{MaxJsonLength=4096,RecursionLimit=8}.Serialize(arguments));
             await core.CallDevToolsProtocolMethodAsync("Emulation.setTouchEmulationEnabled","{\"enabled\":false}");
         }
-        private void InvalidateUpload(){documentEpoch++;lastGesture=-1;if(upload.Pending){upload.Clear();Status("ready","upload-canceled");}}
+        private void InvalidateUpload(){documentEpoch++;lastGesture=-1;photo.Cancel();if(upload.Pending){upload.Clear();Status("ready","upload-canceled");}}
         private async void NewWindowRequested(object sender,CoreWebView2NewWindowRequestedEventArgs e){
             e.Handled=true;long now=captureClock.ElapsedMilliseconds;bool recent=lastGesture>=0&&now>=lastGesture&&now-lastGesture<=500;lastGesture=-1;
             try{string frame=e.OriginalSourceFrameInfo==null?null:e.OriginalSourceFrameInfo.Source;
@@ -160,14 +160,37 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
             var core=web.CoreWebView2;string tree=await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree","{}");if(!WebUpload.OfficialFrame(tree,frame))return false;
             string description=await core.CallDevToolsProtocolMethodAsync("DOM.describeNode",json.Serialize(new Dictionary<string,object>{{"backendNodeId",node},{"depth",0}}));return WebUpload.VideoInput(description,node);
         }
+        private async Task<bool> EligiblePhotoInput(int node,string frame){
+            var core=web.CoreWebView2;string tree=await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree","{}");if(!PhotoSelection.OfficialFrame(tree,frame))return false;
+            string description=await core.CallDevToolsProtocolMethodAsync("DOM.describeNode",json.Serialize(new Dictionary<string,object>{{"backendNodeId",node},{"depth",0}}));return PhotoSelection.ImageInput(description,node);
+        }
+        private bool PhotoContext(long lease,long epoch,string document){return !closing&&!stopped&&photo.Current(lease)&&documentEpoch==epoch&&web.CoreWebView2!=null&&web.CoreWebView2.Source==document&&WebPolicy.MessagesPage(app,document);}
+        private async Task SelectPhoto(int node,string frame,string document,long epoch){
+            long lease=photo.Begin();bool clear=false;
+            try{
+                if(!await EligiblePhotoInput(node,frame)||!PhotoContext(lease,epoch,document)||upload.Pending)throw new InvalidDataException("Manual image selection required");
+                string selected=photoSelector==null?photo.SelectDialog(lease):await photoSelector();
+                if(!PhotoContext(lease,epoch,document))return;
+                if(string.IsNullOrEmpty(selected)){clear=true;Status("ready","photo-canceled");}
+                else{
+                    string path;using(var image=PhotoSelection.OpenImage(selected,out path)){
+                        if(!await EligiblePhotoInput(node,frame)||!PhotoContext(lease,epoch,document)||upload.Pending)throw new InvalidDataException("Photo document changed");
+                        await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new Dictionary<string,object>{{"files",new[]{path}},{"backendNodeId",node}}));
+                    }if(PhotoContext(lease,epoch,document))Status("ready","photo-selected");
+                }
+            }catch{if(PhotoContext(lease,epoch,document)){clear=true;Status("blocked","photo-invalid-image");}}
+            finally{photo.Finish(lease);}
+            if(clear&&!closing&&!stopped&&epoch==documentEpoch&&web.CoreWebView2!=null&&web.CoreWebView2.Source==document)await ClearFileInput(node);
+        }
         private async void FileChooser(object sender,CoreWebView2DevToolsProtocolEventReceivedEventArgs e){
-            int node=0;bool accepted=false;
-            try{string frame;WebUpload.Chooser(e.ParameterObjectAsJson,out node,out frame);long epoch=documentEpoch,now=captureClock.ElapsedMilliseconds;string document=web.CoreWebView2.Source;
-                if(closing||stopped||app!="tiktok"||upload.Pending||!WebPolicy.UploadPage(app,document)||!WebUpload.RecentGesture(now,lastGesture))throw new InvalidDataException("Manual uploader selection required");lastGesture=-1;
-                if(!await EligibleInput(node,frame)||epoch!=documentEpoch||document!=web.CoreWebView2.Source)throw new InvalidDataException("Upload document changed");
+            int node=0;bool accepted=false,messages=false;
+            try{string document=web.CoreWebView2.Source;messages=WebPolicy.MessagesPage(app,document);string frame;WebUpload.Chooser(e.ParameterObjectAsJson,out node,out frame);long epoch=documentEpoch,now=captureClock.ElapsedMilliseconds;
+                if(closing||stopped||app!="tiktok"||upload.Pending||photo.Active||(!messages&&!WebPolicy.UploadPage(app,document))||!WebUpload.RecentGesture(now,lastGesture))throw new InvalidDataException("Manual file selection required");lastGesture=-1;
+                if(messages){await SelectPhoto(node,frame,document,epoch);accepted=true;return;}
+                if(!await EligibleInput(node,frame)||epoch!=documentEpoch||document!=web.CoreWebView2.Source||photo.Active||upload.Pending)throw new InvalidDataException("Upload document changed");
                 string ticket=upload.Issue(node,frame,document,epoch,captureClock.ElapsedMilliseconds);Status("ready","upload-"+ticket);accepted=true;
-            }catch{Status("blocked","upload-selection-unavailable");}
-            if(!accepted)await ClearFileInput(node);
+            }catch{Status("blocked",messages?"photo-selection-unavailable":"upload-selection-unavailable");}
+            if(!accepted&&!messages)await ClearFileInput(node);
         }
         private async Task SelectUpload(WebCommand command){
             var core=web.CoreWebView2;var request=upload.Take(command.Ticket,core.Source,documentEpoch,captureClock.ElapsedMilliseconds);
@@ -214,11 +237,12 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         }
         private async Task HandleCommand(WebCommand command){
             var core=web.CoreWebView2;
+            if(photo.Active&&(command.Name=="text"||command.Name=="key"||command.Name=="click"||command.Name=="wheel"))return;
             if(command.Name=="click"||command.Name=="key"&&command.Text=="ENTER")lastGesture=captureClock.ElapsedMilliseconds;
             switch(command.Name){
                 case "back":if(core.CanGoBack)core.GoBack();break;
                 case "reload":core.Reload();break;
-                case "route":{string target=WebPolicy.Route(app,command.Text);if(command.Text=="upload")await SetTikTokView("full",false);core.Navigate(target);break;}
+                case "route":{string target=WebPolicy.Route(app,command.Text);if(command.Text=="upload"||command.Text=="messages"||command.Text=="following")await SetTikTokView("full",false);core.Navigate(target);break;}
                 case "upload":await SelectUpload(command);break;
                 case "view":await SetTikTokView(command.Text,true);break;
                 case "search":{string target=WebPolicy.Search(app,command.Text);await SetTikTokView("full",false);Status("loading",PageCode());core.Navigate(target);break;}

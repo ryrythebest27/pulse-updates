@@ -46,11 +46,17 @@ public final class WebProcess implements AutoCloseable {
         else if("error".equals(nextState)||Set.of("upload-selected","upload-canceled","upload-expired","upload-invalid-video").contains(nextCode))uploadTicket="";
     }
     public boolean alive(){return !closed&&process.isAlive();}
-    public void send(JsonObject command){if(!closed)commands.offer(command.deepCopy());}
+    public void send(JsonObject command){synchronized(commands){if(!closed)commands.offer(command.deepCopy());}}
     public void click(int x,int y){JsonObject o=WebProtocol.command("click");o.addProperty("x",Math.clamp(x,0,WebProtocol.WIDTH-1));o.addProperty("y",Math.clamp(y,0,WebProtocol.HEIGHT-1));send(o);}
     public void wheel(int x,int y,int delta){JsonObject o=WebProtocol.command("wheel");o.addProperty("x",Math.clamp(x,0,WebProtocol.WIDTH-1));o.addProperty("y",Math.clamp(y,0,WebProtocol.HEIGHT-1));o.addProperty("delta",Math.clamp(delta,-936,936));send(o);}
-    public void text(String text){if(text==null||text.length()>256||text.chars().anyMatch(c->c<32||c==127))return;JsonObject o=WebProtocol.command("text");o.addProperty("text",text);send(o);}
+    public void text(String text){if(!WebTextInput.valid(text,WebTextInput.PACKET,true)||text.isEmpty())return;JsonObject o=WebProtocol.command("text");o.addProperty("text",text);send(o);}
+    /** All paste packets enter the queue together, or none do. Clipboard access stays native/user-operated. */
+    public boolean paste(String source){
+        String text=WebTextInput.paste(source);if(text==null)return false;var packets=WebTextInput.chunks(text);
+        synchronized(commands){if(closed||commands.remainingCapacity()<packets.size())return false;for(String part:packets){JsonObject value=WebProtocol.command("text");value.addProperty("text",part);commands.add(value);}return true;}
+    }
     public void key(String key){JsonObject o=WebProtocol.command("key");o.addProperty("key",key);send(o);}
+    public void key(String key,int modifiers){if(modifiers<0||modifiers>15)throw new IllegalArgumentException("Browser key modifiers");JsonObject o=WebProtocol.command("key");o.addProperty("key",key);o.addProperty("mods",modifiers);send(o);}
     public void route(String route){JsonObject o=WebProtocol.command("route");o.addProperty("route",route);send(o);}
     public void view(String view){if(view==null||!Set.of("phone","full").contains(view))throw new IllegalArgumentException("Browser view");JsonObject o=WebProtocol.command("view");o.addProperty("text",view);send(o);}
     public void search(String text){if(text==null)return;String query=text.strip();if(query.isEmpty()||query.length()>96||query.codePoints().anyMatch(c->Character.isISOControl(c)||c>=0xd800&&c<=0xdfff))return;JsonObject o=WebProtocol.command("search");o.addProperty("text",query);send(o);}
@@ -59,7 +65,7 @@ public final class WebProcess implements AutoCloseable {
         if(closed||ticket==null||!ticket.matches("[0-9a-f]{32}")||!ticket.equals(uploadTicket)||path==null||path.length()>768||path.codePoints().anyMatch(c->Character.isISOControl(c)||c>=0xd800&&c<=0xdfff))return false;
         if(!path.isEmpty())try{Path file=Path.of(path);String name=file.getFileName().toString();if(!path.matches("[A-Za-z]:[\\\\/].*")||!file.isAbsolute()||!name.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.mp4"))return false;}catch(RuntimeException invalid){return false;}
         JsonObject value=WebProtocol.command("upload");value.addProperty("ticket",ticket);value.addProperty("path",path);
-        if(value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>WebProtocol.MAX_COMMAND||!commands.offer(value))return false;
+        synchronized(commands){if(value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>WebProtocol.MAX_COMMAND||!commands.offer(value))return false;}
         consumedUpload=ticket;uploadTicket="";return true;
     }
     public void mute(boolean mute){JsonObject o=WebProtocol.command("mute");o.addProperty("value",mute);send(o);}

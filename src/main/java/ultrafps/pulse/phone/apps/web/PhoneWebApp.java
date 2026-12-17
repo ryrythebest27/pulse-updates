@@ -34,12 +34,15 @@ public abstract class PhoneWebApp extends GameApp {
     private long sequence,frameAt;
     private double pointerX=140,pointerY=300,downX,downY,lastDragY;
     private boolean dragging;
+    private final WebTextInput.Typed typed=new WebTextInput.Typed();
+    private String inputNotice="";
+    private long inputNoticeUntil;
     private WebProcess uploadOwner;
     private String pickerTicket="",seenUpload="",selectedUpload="",pickerNote="";
     private int pickerPage;
     private boolean pickerEdited;
     protected PhoneWebApp(String id,String title,String app){super(id,title);this.app=app;search.maxLength=96;search.placeholder="Search TikTok";search.onSubmit=this::submitSearch;APPS.add(this);}
-    @Override public void onOpen(){active=true;error="";moreOpen=false;start();}
+    @Override public void onOpen(){active=true;error="";moreOpen=false;typed.clear();inputNotice="";start();}
     private void start(){
         if(starting||browser!=null)return;
         if(WebProcess.disabled()){error="Web apps are disabled in this test session.";return;}
@@ -60,7 +63,7 @@ public abstract class PhoneWebApp extends GameApp {
             if(opened!=null){opened.mute(muted);if(app.equals("tiktok")&&fullSite&&searchQuery.isEmpty())opened.view("full");if(!searchQuery.isEmpty())opened.search(searchQuery);else if(!route.equals("home"))opened.route(route);}
         });
     }
-    private void stop(){clearUploadOnClose();generation++;WebProcess old=browser;browser=null;if(old!=null)IO.execute(old::close);}
+    private void stop(){typed.clear();clearUploadOnClose();generation++;WebProcess old=browser;browser=null;if(old!=null)IO.execute(old::close);}
     @Override public void onClose(){active=false;moreOpen=false;if(search.focused())PhoneOS.get().focus=null;stop();super.onClose();}
     @Override public void tick(){
         if(!active)return;
@@ -71,18 +74,23 @@ public abstract class PhoneWebApp extends GameApp {
     @Override public boolean animating(){return active&&(super.animating()||!pickerTicket.isEmpty()||search.focused()||moreOpen||starting||browser!=null&&System.currentTimeMillis()-frameAt<400);}
     public static void shutdown(){synchronized(APPS){for(var app:APPS){app.active=false;app.stop();}}}
     private static String explain(String code){
+        if(code.equals("photo-invalid-image"))return "Choose a local PNG or JPG under 20 MB.";
+        if(code.equals("photo-selection-unavailable"))return "Use TikTok's picture attachment button in Messages, or open the site in your browser.";
         if(code.startsWith("startup-filenotfound"))return "A packaged browser component could not load. Update Pulse and restart Minecraft.";
         if(code.startsWith("runtime-webview2runtimenotfound"))return "Microsoft WebView2 Runtime is missing. Install Microsoft's Evergreen Runtime, then restart Minecraft.";
         return switch(code){case "upload-invalid-video"->"That clip is unavailable or unsupported. Export an MP4 from Clips and try again.";case "upload-expired"->"The selection expired. Choose a video again on TikTok.";case "upload-selection-unavailable"->"Use the official uploader’s single-video selection button.";case "upload-canceled"->"Video selection cancelled.";case "external-window-disabled"->"This page tried to open another window. Use the site's direct sign-in if available.";case "file-uploads-disabled"->"File uploads are disabled in the phone browser.";case "downloads-disabled"->"Downloads are disabled in the phone browser.";case "official-pages-only"->"The phone keeps this app on its official website.";case "certificate-rejected"->"The website's security certificate was rejected.";case "runtime-unavailable-or-policy-failed"->"Microsoft WebView2 Runtime could not start safely. Check that it is installed.";case "browser-timed-out"->"The website stopped responding. Tap Reload to try again.";default->"The phone browser closed. Tap Reload to try again.";};
     }
-    private void route(String next){route=next;if(next.equals("upload"))fullSite=true;searchQuery="";search.set("");if(search.focused())PhoneOS.get().focus=null;moreOpen=false;WebProcess b=browser;if(b!=null)b.route(next);}
+    private void route(String next){typed.clear();route=next;if(Set.of("upload","messages","following").contains(next))fullSite=true;searchQuery="";search.set("");if(search.focused())PhoneOS.get().focus=null;moreOpen=false;WebProcess b=browser;if(b!=null)b.route(next);}
     private void submitSearch(String text){
+        typed.clear();
         String query=text.codePoints().filter(c->!Character.isISOControl(c)&&!(c>=0xd800&&c<=0xdfff)).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString().strip();
         if(!app.equals("tiktok")||query.isEmpty()||query.length()>96)return;search.set(query);searchQuery=query;fullSite=true;moreOpen=false;PhoneOS.get().focus=null;WebProcess b=browser;if(b!=null)b.search(query);else if(!starting)retry();
     }
-    private void view(boolean full){fullSite=full;moreOpen=false;if(search.focused())PhoneOS.get().focus=null;if(!full){route="home";searchQuery="";search.set("");}WebProcess b=browser;if(b!=null)b.view(full?"full":"phone");else if(!starting)retry();}
-    private void openSite(boolean create){moreOpen=false;try{fr.zeffut.mcphone.compat.Sys.openUri(create?TikTokSiteLinks.upload():TikTokSiteLinks.page(searchQuery));}catch(RuntimeException failure){error="TikTok could not open in your browser.";}}
-    private void retry(){error="";WebProcess b=browser;if(b!=null)b.reload();else start();}
+    private void focusSearch(){typed.clear();search.focus();}
+    private void view(boolean full){typed.clear();fullSite=full;moreOpen=false;if(search.focused())PhoneOS.get().focus=null;if(!full){route="home";searchQuery="";search.set("");}WebProcess b=browser;if(b!=null)b.view(full?"full":"phone");else if(!starting)retry();}
+    private void openSite(boolean create){typed.clear();moreOpen=false;try{fr.zeffut.mcphone.compat.Sys.openUri(create?TikTokSiteLinks.upload():TikTokSiteLinks.page(searchQuery));}catch(RuntimeException failure){error="TikTok could not open in your browser.";}}
+    private void retry(){typed.clear();error="";WebProcess b=browser;if(b!=null)b.reload();else start();}
+    private void toggleMore(){typed.clear();moreOpen=!moreOpen;if(moreOpen&&search.focused())PhoneOS.get().focus=null;}
     @Override public void render(Graphics2D g,Ctx c){
         if(!pickerTicket.isEmpty()){renderUploadPicker(g,c);return;}
         AppPaint.bg(g);header(g,c,label(),null,null);
@@ -94,17 +102,18 @@ public abstract class PhoneWebApp extends GameApp {
             pill(g,c,"Reload",148,79,61,26,Ui.card2(),Ui.text(),this::retry);
             pill(g,c,muted?"Silent":"Sound",216,79,55,26,muted?Ui.card2():Ui.ACCENT,muted?Ui.text():Color.WHITE,()->{muted=!muted;if(browser!=null)browser.mute(muted);});
         }else{
-            pill(g,c,"⋯",174,44,27,24,Ui.card2(),Ui.text(),()->moreOpen=!moreOpen);
+            pill(g,c,"⋯",174,44,27,24,Ui.card2(),Ui.text(),this::toggleMore);
             pill(g,c,muted?"Muted":"Sound",209,44,61,24,muted?Ui.card2():Ui.ACCENT,muted?Ui.text():Color.WHITE,()->{muted=!muted;if(browser!=null)browser.mute(muted);});
-            Ui.fill(g,Ui.card2(),10,79,260,27,9);c.button(10,79,228,27,search::focus);Ui.glyph(g,"search",Ui.text2(),20,86,14);
+            Ui.fill(g,Ui.card2(),10,79,260,27,9);c.button(10,79,228,27,this::focusSearch);Ui.glyph(g,"search",Ui.text2(),20,86,14);
             search.draw(g,c,40,83,174,22,Ui.font(400,12),Ui.text());
-            if(!search.text.isEmpty()){Ui.glyph(g,"close",Ui.text2(),218,87,12);c.button(210,79,28,27,()->{search.set("");search.focus();});}
+            c.button(40,83,174,22,this::focusSearch);
+            if(!search.text.isEmpty()){Ui.glyph(g,"close",Ui.text2(),218,87,12);c.button(210,79,28,27,()->{search.set("");focusSearch();});}
             pill(g,c,"Go",240,82,27,21,Ui.ACCENT,Color.WHITE,()->submitSearch(search.text));
         }
         if(b!=null&&b.image()!=null){
             g.drawImage(b.image(),0,TOP,280,WebProtocol.HEIGHT/2,null);
             if(!moreOpen)c.press(0,TOP,280,WebProtocol.HEIGHT/2,new Ctx.Press(){
-                public void down(double x,double y){if(!pickerTicket.isEmpty())return;if(search.focused())PhoneOS.get().focus=null;moreOpen=false;downX=x;downY=y;lastDragY=y;dragging=false;}
+                public void down(double x,double y){if(!pickerTicket.isEmpty())return;typed.clear();if(search.focused())PhoneOS.get().focus=null;moreOpen=false;downX=x;downY=y;lastDragY=y;dragging=false;}
                 public void move(double x,double y){if(!pickerTicket.isEmpty())return;if(Math.abs(x-downX)+Math.abs(y-downY)>7)dragging=true;if(dragging&&browser!=null&&!app.equals("tiktok")){browser.wheel(pixelX(x),pixelY(y),(int)((lastDragY-y)*2));lastDragY=y;}}
                 public void up(double x,double y,boolean cancel){if(!pickerTicket.isEmpty()||cancel||browser==null)return;if(!dragging)browser.click(pixelX(x),pixelY(y));else if(app.equals("tiktok"))browser.wheel(pixelX(x),pixelY(y),(int)Math.clamp((downY-y)*2,-936,936));}
             });
@@ -114,15 +123,18 @@ public abstract class PhoneWebApp extends GameApp {
             String message=error.isEmpty()?"The real website loads here. Sign in on its own page if you choose.":error;int y=345;for(String line:Ui.wrap(g,message,Ui.font(400,12),238)){Ui.text(g,line,21,y,Ui.font(400,12),Ui.text2());y+=17;}
             if(!error.isEmpty())pill(g,c,"Try again",18,440,244,35,Ui.ACCENT,Color.WHITE,this::retry);
         }
+        if(!inputNotice.isEmpty()&&System.currentTimeMillis()<inputNoticeUntil){Ui.fill(g,Ui.alpha(Ui.card(),.97),8,546,264,28,9);Ui.text(g,Ui.ellipsize(g,inputNotice,Ui.font(400,10),245),17,564,Ui.font(400,10),Ui.text());}
         if(app.equals("tiktok")&&moreOpen){
-            c.button(0,74,280,506,()->moreOpen=false);Ui.fill(g,Ui.card(),88,75,184,257,12);
+            c.button(0,74,280,506,()->moreOpen=false);Ui.fill(g,Ui.card(),88,75,184,327,12);
             pill(g,c,"Phone feed",96,83,168,27,!fullSite?Ui.ACCENT:Ui.card2(),!fullSite?Color.WHITE:Ui.text(),()->view(false));
             pill(g,c,"Full website",96,118,168,27,fullSite?Ui.ACCENT:Ui.card2(),fullSite?Color.WHITE:Ui.text(),()->view(true));
-            pill(g,c,"Open in browser",96,153,168,27,Ui.card2(),Ui.text(),()->openSite(false));
-            pill(g,c,"Upload a clip",96,188,168,27,Ui.card2(),Ui.text(),()->route("upload"));
-            pill(g,c,"Create in browser ↗",96,223,168,27,Ui.card2(),Ui.text(),()->openSite(true));
-            pill(g,c,"Back",96,258,168,27,Ui.card2(),Ui.text(),()->{moreOpen=false;if(browser!=null)browser.back();});
-            pill(g,c,"Reload",96,293,168,27,Ui.card2(),Ui.text(),()->{moreOpen=false;retry();});
+            pill(g,c,"Messages",96,153,168,27,Ui.card2(),Ui.text(),()->route("messages"));
+            pill(g,c,"Following",96,188,168,27,Ui.card2(),Ui.text(),()->route("following"));
+            pill(g,c,"Upload a clip",96,223,168,27,Ui.card2(),Ui.text(),()->route("upload"));
+            pill(g,c,"Open in browser",96,258,168,27,Ui.card2(),Ui.text(),()->openSite(false));
+            pill(g,c,"Create in browser ↗",96,293,168,27,Ui.card2(),Ui.text(),()->openSite(true));
+            pill(g,c,"Back",96,328,168,27,Ui.card2(),Ui.text(),()->{typed.clear();moreOpen=false;if(browser!=null)browser.back();});
+            pill(g,c,"Reload",96,363,168,27,Ui.card2(),Ui.text(),()->{moreOpen=false;retry();});
         }
     }
     private void resetPicker(boolean seen){pickerTicket="";selectedUpload="";pickerEdited=false;pickerPage=0;pickerNote="";dragging=false;if(seen)seenUpload="";}
@@ -170,13 +182,14 @@ public abstract class PhoneWebApp extends GameApp {
     private static int pixelX(double x){return Math.clamp((int)Math.round(x*2),0,WebProtocol.WIDTH-1);}
     private static int pixelY(double y){return Math.clamp((int)Math.round((y-TOP)*2),0,WebProtocol.HEIGHT-1);}
     @Override public void onScroll(double dy){if(!pickerTicket.isEmpty())return;if(moreOpen||search.focused()&&pointerY<TOP)return;WebProcess b=browser;if(b!=null)b.wheel(pixelX(pointerX),pixelY(pointerY),(int)Math.clamp(dy*2,-936,936));}
-    @Override public boolean charTyped(char value){if(!pickerTicket.isEmpty())return true;if(search.focused())return search.charTyped(value);if(browser==null||Character.isISOControl(value))return false;browser.text(Character.toString(value));return true;}
+    @Override public boolean charTyped(char value){if(!pickerTicket.isEmpty()||moreOpen){typed.clear();return true;}if(search.focused()){typed.clear();return search.charTyped(value);}if(browser==null){typed.clear();return false;}String text=typed.push(value);if(!text.isEmpty())browser.text(text);return true;}
     @Override public boolean keyPressed(int key,int mods){
-        if(!pickerTicket.isEmpty()){if(key==256)cancelUpload();return true;}
-        if(app.equals("tiktok")&&(mods&2)!=0&&key==70){search.focus();return true;}
+        typed.clear();if(!pickerTicket.isEmpty()){if(key==256)cancelUpload();return true;}
+        if(app.equals("tiktok")&&(mods&2)!=0&&key==70){moreOpen=false;focusSearch();return true;}
+        if(moreOpen){if(key==256)moreOpen=false;return true;}
         if(search.focused()){if(key==256){PhoneOS.get().focus=null;return true;}if((mods&2)!=0&&key==65){search.set("");return true;}return search.keyPressed(key,mods);}
         if(browser==null)return false;
-        if(key==86&&(mods&2)!=0){String clip=Minecraft.getInstance().keyboardHandler.getClipboard();if(clip!=null){String text=clip.codePoints().filter(c->c>=32&&c!=127).limit(256).collect(StringBuilder::new,StringBuilder::appendCodePoint,StringBuilder::append).toString();browser.text(text);}return true;}
-        String name=switch(key){case 257,335->"ENTER";case 258->"TAB";case 256->"ESCAPE";case 259->"BACKSPACE";case 261->"DELETE";case 263->"LEFT";case 262->"RIGHT";case 265->"UP";case 264->"DOWN";case 268->"HOME";case 269->"END";case 266->"PAGEUP";case 267->"PAGEDOWN";case 65->(mods&2)!=0?"SELECTALL":"";default->"";};if(!name.isEmpty()){browser.key(name);return true;}return (mods&2)!=0;
+        if(key==86&&(mods&2)!=0){String clip=Minecraft.getInstance().keyboardHandler.getClipboard();if(clip!=null&&!browser.paste(clip)){inputNotice=clip.length()>WebTextInput.MAX_PASTE?"Paste up to 4,096 characters at once.":"Browser busy. Try pasting again.";inputNoticeUntil=System.currentTimeMillis()+3500;}return true;}
+        String name=switch(key){case 257,335->"ENTER";case 258->"TAB";case 256->"ESCAPE";case 259->"BACKSPACE";case 261->"DELETE";case 263->"LEFT";case 262->"RIGHT";case 265->"UP";case 264->"DOWN";case 268->"HOME";case 269->"END";case 266->"PAGEUP";case 267->"PAGEDOWN";case 65->(mods&2)!=0?"SELECTALL":"";default->"";};if(!name.isEmpty()){browser.key(name,mods&15);return true;}return (mods&2)!=0;
     }
 }

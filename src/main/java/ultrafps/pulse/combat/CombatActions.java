@@ -4,7 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -254,8 +253,11 @@ public final class CombatActions {
     }
 
     public static void select(LocalPlayer player, int slot) {
+        Minecraft mc = Minecraft.getInstance();
+        if (player == null || player != mc.player || mc.level == null || mc.gameMode == null
+            || slot < 0 || slot > 8 || !(mc.gameMode instanceof MiningSelectionAccess selection)) return;
         player.getInventory().setSelectedSlot(slot);
-        player.connection.send(new ServerboundSetCarriedItemPacket(slot));
+        selection.pulse$syncSelected();
     }
 
     private static void sendSprint(LocalPlayer player, boolean desired) {

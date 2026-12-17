@@ -25,8 +25,11 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
              'Pulse-5.33.2-RELEASE.md', 'Pulse-5.33.2-GAMES.md', 'Pulse-5.33.2-SECURITY.md',
-             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.33.7-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
+             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.33.7-RELEASE.md', 'Pulse-5.33.8-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
+for name in ('WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'WebUpload.cs', 'PhotoSelection.cs', 'PhoneWebHost.cs'):
+    if 'tools/phone-web/' + name not in entries:
+        raise FileNotFoundError('Missing production web helper source: ' + name)
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
 Build on Windows with Java 25, Minecraft 26.3 and its Fabric libraries, ECJ, MixinExtras,
 and the dependencies listed in build.ps1. Python 3 is required; -Python can select it.
@@ -39,12 +42,12 @@ Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or pa
 Third-party binaries retain their original licenses and are not independently rewritten.
 For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from its
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
-the three required Microsoft DLL hashes and compiles only the five listed production
+the three required Microsoft DLL hashes and compiles only the six listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone540/web-build-final (never a profile).
+checks separately. Helper output belongs in .work/phone541/web-build-final-photo (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
-per-file hashes and the five source hashes. package_mod.py rejects an unreviewed change.
+per-file hashes and the six source hashes. package_mod.py rejects an unreviewed change.
 Build tools/phone-video/build-helper.ps1 with -OutputDirectory .work/phone540/video-build
 for the separate inbox-Media-Foundation clip encoder. Review its five C# sources and
 update vendor/phone-video-lock.json to the resulting source, binary and manifest pins.

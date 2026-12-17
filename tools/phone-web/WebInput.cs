@@ -43,14 +43,25 @@ namespace Pulse.PhoneWeb {
             object[] points=active?new object[]{new Dictionary<string,object>{{"x",x},{"y",y},{"radiusX",1},{"radiusY",1},{"force",1},{"id",1}}}:new object[0];
             return core.CallDevToolsProtocolMethodAsync("Input.dispatchTouchEvent",Json.Serialize(new Dictionary<string,object>{{"type",kind},{"touchPoints",points}}));
         }
+        /** IPC modifiers use PhoneInput bits: Shift1, Control2, Alt4, Meta8.
+         * CDP uses Alt1, Control2, Meta4, Shift8. Old packets default to none. */
+        internal static Dictionary<string,object> KeyFields(WebCommand command){
+            if(command==null||command.Name!="key"||command.Modifiers<0||command.Modifiers>15)throw new InvalidDataException("Expected bounded key command");
+            var keys=new Dictionary<string,int>{{"ENTER",13},{"TAB",9},{"ESCAPE",27},{"BACKSPACE",8},{"DELETE",46},{"LEFT",37},{"RIGHT",39},{"UP",38},{"DOWN",40},{"HOME",36},{"END",35},{"PAGEUP",33},{"PAGEDOWN",34},{"SELECTALL",65}};
+            var names=new Dictionary<string,string>{{"ENTER","Enter"},{"TAB","Tab"},{"ESCAPE","Escape"},{"BACKSPACE","Backspace"},{"DELETE","Delete"},{"LEFT","ArrowLeft"},{"RIGHT","ArrowRight"},{"UP","ArrowUp"},{"DOWN","ArrowDown"},{"HOME","Home"},{"END","End"},{"PAGEUP","PageUp"},{"PAGEDOWN","PageDown"},{"SELECTALL","a"}};
+            int native=command.Modifiers|(command.Text=="SELECTALL"?2:0),mods=((native&1)!=0?8:0)|((native&2)!=0?2:0)|((native&4)!=0?1:0)|((native&8)!=0?4:0);
+            var fields=new Dictionary<string,object>{{"type","rawKeyDown"},{"key",names[command.Text]},{"code",command.Text=="SELECTALL"?"KeyA":names[command.Text]},{"windowsVirtualKeyCode",keys[command.Text]},{"nativeVirtualKeyCode",keys[command.Text]},{"modifiers",mods}};
+            // Enter has a character event as well as keydown. Without it,
+            // contenteditable/textarea defaults can receive no line break.
+            if(command.Text=="ENTER"&&(native&14)==0){fields["type"]="keyDown";fields["text"]="\r";fields["unmodifiedText"]="\r";}
+            return fields;
+        }
         internal static async Task Apply(CoreWebView2 core,WebCommand command,double zoom){
             if(double.IsNaN(zoom)||double.IsInfinity(zoom)||zoom<0.5||zoom>3.0)throw new InvalidDataException("Browser zoom out of bounds");
             switch(command.Name){
                 case "text":await core.CallDevToolsProtocolMethodAsync("Input.insertText",Json.Serialize(new Dictionary<string,object>{{"text",command.Text}}));return;
                 case "key":{
-                    var keys=new Dictionary<string,int>{{"ENTER",13},{"TAB",9},{"ESCAPE",27},{"BACKSPACE",8},{"DELETE",46},{"LEFT",37},{"RIGHT",39},{"UP",38},{"DOWN",40},{"HOME",36},{"END",35},{"PAGEUP",33},{"PAGEDOWN",34},{"SELECTALL",65}};
-                    var names=new Dictionary<string,string>{{"ENTER","Enter"},{"TAB","Tab"},{"ESCAPE","Escape"},{"BACKSPACE","Backspace"},{"DELETE","Delete"},{"LEFT","ArrowLeft"},{"RIGHT","ArrowRight"},{"UP","ArrowUp"},{"DOWN","ArrowDown"},{"HOME","Home"},{"END","End"},{"PAGEUP","PageUp"},{"PAGEDOWN","PageDown"},{"SELECTALL","a"}};
-                    var fields=new Dictionary<string,object>{{"type","keyDown"},{"key",names[command.Text]},{"code",command.Text=="SELECTALL"?"KeyA":names[command.Text]},{"windowsVirtualKeyCode",keys[command.Text]},{"nativeVirtualKeyCode",keys[command.Text]},{"modifiers",command.Text=="SELECTALL"?2:0}};await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",Json.Serialize(fields));fields["type"]="keyUp";await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",Json.Serialize(fields));return;
+                    var fields=KeyFields(command);await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",Json.Serialize(fields));fields["type"]="keyUp";fields.Remove("text");fields.Remove("unmodifiedText");await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",Json.Serialize(fields));return;
                 }
                 case "click":{
                     var fields=new Dictionary<string,object>{{"type","mousePressed"},{"x",command.X/zoom},{"y",command.Y/zoom},{"button","left"},{"buttons",1},{"clickCount",1}};await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",Json.Serialize(fields));fields["type"]="mouseReleased";fields["buttons"]=0;await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",Json.Serialize(fields));return;

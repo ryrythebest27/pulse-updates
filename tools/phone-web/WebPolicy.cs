@@ -12,7 +12,7 @@ namespace Pulse.PhoneWeb {
         internal const int Width=560,Height=936,MaxCommand=4096,MaxFrame=4*1024*1024;
         internal static double ZoomFor(string app) { if(app=="tiktok")return 1.25;if(app=="krillion")return 1.75;throw new InvalidDataException("Unknown web app"); }
         internal static string Home(string app) { if(app=="tiktok")return "https://www.tiktok.com/foryou";if(app=="krillion")return "https://krillion.io/";throw new InvalidDataException("Unknown web app"); }
-        internal static string Route(string app,string route) { if(route=="home")return Home(app);if(app=="krillion"&&route=="party")return "https://krillion.io/party";if(app=="tiktok"&&route=="upload")return "https://www.tiktok.com/upload";throw new InvalidDataException("Unknown page"); }
+        internal static string Route(string app,string route) { if(route=="home")return Home(app);if(app=="krillion"&&route=="party")return "https://krillion.io/party";if(app=="tiktok"&&route=="upload")return "https://www.tiktok.com/upload";if(app=="tiktok"&&route=="messages")return "https://www.tiktok.com/messages";if(app=="tiktok"&&route=="following")return "https://www.tiktok.com/following";throw new InvalidDataException("Unknown page"); }
         /** Fixed official search route. A URL entered as a term is encoded, never navigated. */
         internal static string Search(string app,string query) {
             if(app!="tiktok")throw new InvalidDataException("Search is unavailable for this app");
@@ -49,6 +49,7 @@ namespace Pulse.PhoneWeb {
         internal static bool UploadPage(string app,string text){
             if(app!="tiktok"||!TopLevel(app,text))return false;var uri=new Uri(text);return uri.Host=="www.tiktok.com"&&(uri.AbsolutePath=="/upload"||uri.AbsolutePath=="/upload/"||uri.AbsolutePath=="/tiktokstudio/upload"||uri.AbsolutePath=="/tiktokstudio/upload/");
         }
+        internal static bool MessagesPage(string app,string text){if(app!="tiktok"||!TopLevel(app,text))return false;string path=new Uri(text).AbsolutePath;return path=="/messages"||path.StartsWith("/messages/",StringComparison.Ordinal);}
         /** Autoplay is a presentation permission, never a grant for a device or external frame. */
         internal static bool AllowAutoplay(string app,string currentPageUri,string requestUri) {
             return TopLevel(app,currentPageUri)&&TopLevel(app,requestUri);

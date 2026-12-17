@@ -57,11 +57,11 @@ add('assets/pulse/update/helper.sha256', hashlib.sha256(helper_bytes).hexdigest(
 
 # Only the reviewed browser helper and exact Microsoft SDK dependencies may be embedded.
 web_lock = json.loads((root / 'vendor/phone-web-lock.json').read_bytes())
-web_dir = root / '.work/phone540/web-build-final'
+web_dir = root / '.work/phone541/web-build-final-photo'
 web_manifest = (web_dir / 'manifest.json').read_bytes()
 if hashlib.sha256(web_manifest).hexdigest() != web_lock['manifestSha256']:
     raise RuntimeError('Web helper manifest changed; review its source/build before updating the lock')
-web_sources = {'WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'PhoneWebHost.cs', 'WebUpload.cs'}
+web_sources = {'WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'PhoneWebHost.cs', 'WebUpload.cs', 'PhotoSelection.cs'}
 if set(web_lock['sourceSha256']) != web_sources:
     raise RuntimeError('Unexpected reviewed web source inventory')
 for name, expected in web_lock['sourceSha256'].items():
