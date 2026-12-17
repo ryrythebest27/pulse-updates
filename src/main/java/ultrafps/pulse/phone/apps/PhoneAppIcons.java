@@ -8,12 +8,13 @@ import java.util.*;
 /** Original vector artwork rendered at high resolution, including the phone's dark theme. */
 public final class PhoneAppIcons {
     private static final Map<String,BufferedImage> CACHE=new HashMap<>();
-    private static final Set<String> IDS=Set.of("pulse_games","pulse_stopwatch","pulse_fitness","pulse_2048","pulse_wordle","pulse_blocks","pulse_grower","pulse_connect4","pulse_mines","pulse_uno","pulse_saves","pulse_chess","pulse_flight","pulse_ascension","pulse_wallet","pulse_dungeon","pulse_blockymon","pulse_beddefense","pulse_autopets","pulse_rhythm","pulse_cosmetics","pulse_geoguessr","pulse_party","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_chat","pulse_leaderboards");
+    private static final Set<String> IDS=Set.of("pulse_games","pulse_clips","pulse_stopwatch","pulse_fitness","pulse_2048","pulse_wordle","pulse_blocks","pulse_grower","pulse_connect4","pulse_mines","pulse_uno","pulse_saves","pulse_chess","pulse_flight","pulse_ascension","pulse_wallet","pulse_dungeon","pulse_blockymon","pulse_beddefense","pulse_autopets","pulse_rhythm","pulse_cosmetics","pulse_geoguessr","pulse_party","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_chat","pulse_leaderboards");
     private PhoneAppIcons(){}
     public static BufferedImage icon(String id){return IDS.contains(id)?CACHE.computeIfAbsent(id,PhoneAppIcons::draw):null;}
     private static void round(Graphics2D g,Color c,double x,double y,double w,double h,double r){g.setColor(c);g.fill(new RoundRectangle2D.Double(x,y,w,h,r,r));}
     private static void dot(Graphics2D g,Color c,double x,double y,double r){g.setColor(c);g.fill(new Ellipse2D.Double(x-r,y-r,r*2,r*2));}
     private static BufferedImage draw(String id){
+        if(id.equals("pulse_clips"))return ultrafps.pulse.phone.clips.ClipsIcon.draw();
         BufferedImage image=new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);Graphics2D g=image.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
         int base=switch(id){case "pulse_fitness","pulse_grower"->0x127b60;case "pulse_wordle"->0x527b55;case "pulse_2048"->0xb87939;case "pulse_stopwatch"->0xe6a134;case "pulse_uno"->0xb53758;case "pulse_mines"->0x586a84;default->0x4568be;};

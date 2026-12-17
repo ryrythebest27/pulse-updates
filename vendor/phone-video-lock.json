@@ -1,0 +1,14 @@
+{
+  "manifestSha256": "f763f45096db42f0f79814aee7fd62e4585784fe424a23765cd43bd050b6e6a8",
+  "sourceSha256": {
+    "MfNative.cs": "95c2b532ac364d59173acd82376745c8d3560f3143d7b2009bc54b6d4574ed05",
+    "VideoMedia.cs": "e223eeb3d42ddd78745d6ea6701b280e05fe4d2fac3a792b65e841d2962c9a05",
+    "VideoHost.cs": "e094d00b4e3d9ebc961ad27c444e26e4c7cce0b01b6b59cb3d1e7610c9f0e9d3",
+    "GameAudio.cs": "1ddd58b6c410d3e65b25676fa97f580d9fdcea049c1f58ba60263f495af571af",
+    "AudioMux.cs": "1cc43eee344355e8a9dc51ceb9ebb782d640732dbb70fbde4509c5e198b19dd6"
+  },
+  "file": {
+    "sha256": "e1b3280e6cd8dfafe4cb6b0967df352b237abe0ebcf1c423c20f02cf9583963c",
+    "size": 41984
+  }
+}

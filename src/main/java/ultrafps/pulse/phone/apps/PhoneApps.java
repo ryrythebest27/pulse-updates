@@ -3,11 +3,11 @@ import fr.zeffut.mcphone.client.ui.PhoneOS;
 import java.util.List;
 public final class PhoneApps {
     public static final List<String> HOME=ultrafps.pulse.social.RelayEndpoint.DEPLOYED
-        ?List.of("pulse_games","pulse_stopwatch","pulse_fitness","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_cosmetics","pulse_chat")
-        :List.of("pulse_games","pulse_stopwatch","pulse_fitness","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_cosmetics");
+        ?List.of("pulse_games","pulse_clips","pulse_stopwatch","pulse_fitness","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_cosmetics","pulse_chat")
+        :List.of("pulse_games","pulse_clips","pulse_stopwatch","pulse_fitness","pulse_tiktok","pulse_spotify","pulse_krillion","pulse_cosmetics");
     private PhoneApps(){}
     public static void install(PhoneOS os){
-        os.register(new GameCenterApp());os.register(new StopwatchApp());os.register(new FitnessApp());
+        os.register(new GameCenterApp());os.register(new ClipsApp());os.register(new StopwatchApp());os.register(new FitnessApp());
         os.register(new TilesApp());os.register(new WordleApp());os.register(new BlocksApp());os.register(new EmeraldGrowerApp());
         os.register(new SaveToolsApp());
         os.register(new ConnectFourApp());os.register(new MinesApp());

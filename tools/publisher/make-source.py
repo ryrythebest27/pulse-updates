@@ -9,7 +9,7 @@ version = json.loads((root / 'src/base/resources/fabric.mod.json').read_bytes())
 excluded = {'CasesApp.java', 'HiLoApp.java', 'HiLoState.java', 'BlockCases.java',
             'PokerClient.java', 'PokerHand.java', 'PokerCards.java', 'WalletTransfers.java', 'PhoneGameChecks.java'}
 entries = {}
-for folder in ('src/base', 'src/main', 'src/test', 'companion/src', 'tools/phone-web', 'tools/relay', 'relay/src', 'relay/test'):
+for folder in ('src/base', 'src/main', 'src/test', 'companion/src', 'tools/phone-web', 'tools/phone-video', 'tools/relay', 'relay/src', 'relay/test'):
     for file in sorted((root / folder).rglob('*')):
         if file.is_file() and not file.is_symlink() and file.name not in excluded and file.suffix not in ('.class', '.exe', '.jar'):
             entries[file.relative_to(root).as_posix()] = file.read_bytes()
@@ -21,11 +21,11 @@ for name in ('build.ps1', 'package_mod.py', 'tools/publisher/PublisherTool.java'
              'vendor/security-dependencies.json', 'vendor/Gson-LICENSE.txt',
              'vendor/BreakInfinity-LICENSE.txt', 'vendor/BreakInfinity-0.2.0.pom',
              'vendor/Atkinson-Hyperlegible-OFL.txt', 'Pulse-UPDATES.md', 'Pulse-5.31-RELEASE.md',
-             'vendor/phone-web-lock.json', 'relay/package.json', 'relay/wrangler.toml', 'relay/README.md', 'relay/PROTOCOL.md',
+             'vendor/phone-web-lock.json', 'vendor/phone-video-lock.json', 'relay/package.json', 'relay/wrangler.toml', 'relay/README.md', 'relay/PROTOCOL.md',
              'Pulse-5.32-RELEASE.md', 'Pulse-5.32-GAMES.md', 'Pulse-5.32-SECURITY.md',
              'Pulse-5.33-RELEASE.md', 'Pulse-5.33-GAMES.md', 'Pulse-5.33-SECURITY.md',
              'Pulse-5.33.2-RELEASE.md', 'Pulse-5.33.2-GAMES.md', 'Pulse-5.33.2-SECURITY.md',
-             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
+             'Pulse-5.33.3-RELEASE.md', 'Pulse-5.33.4-RELEASE.md', 'Pulse-5.33.5-RELEASE.md', 'Pulse-5.33.6-RELEASE.md', 'Pulse-5.33.7-RELEASE.md', 'Pulse-5.31-Dungeon-CHECKPOINT.md'):
     entries[name] = (root / name).read_bytes()
 entries['SOURCE-BUILD.txt'] = b'''Pulse source snapshot; no personal configs, accounts, chats, keys or upstream phone source.
 Build on Windows with Java 25, Minecraft 26.3 and its Fabric libraries, ECJ, MixinExtras,
@@ -39,12 +39,17 @@ Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or pa
 Third-party binaries retain their original licenses and are not independently rewritten.
 For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from its
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
-the three required Microsoft DLL hashes and compiles only the four listed production
+the three required Microsoft DLL hashes and compiles only the five listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone539/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone540/web-build-final (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
-per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.
+per-file hashes and the five source hashes. package_mod.py rejects an unreviewed change.
+Build tools/phone-video/build-helper.ps1 with -OutputDirectory .work/phone540/video-build
+for the separate inbox-Media-Foundation clip encoder. Review its five C# sources and
+update vendor/phone-video-lock.json to the resulting source, binary and manifest pins.
+The video manifest has exactly schema, protocol, file, sha256 and size. No downloaded
+encoder, microphone capture, desktop capture, publisher key or browser profile is used.
 The client verifies every embedded file when extracting it and never downloads a helper.
 Only source, pins and license notices belong in this source ZIP: browser profiles,
 cookies, compiled test fixtures, cache and private publisher keys are excluded.

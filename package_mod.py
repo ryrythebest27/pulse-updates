@@ -57,12 +57,15 @@ add('assets/pulse/update/helper.sha256', hashlib.sha256(helper_bytes).hexdigest(
 
 # Only the reviewed browser helper and exact Microsoft SDK dependencies may be embedded.
 web_lock = json.loads((root / 'vendor/phone-web-lock.json').read_bytes())
-web_dir = root / '.work/phone539/web-build'
+web_dir = root / '.work/phone540/web-build-final'
 web_manifest = (web_dir / 'manifest.json').read_bytes()
 if hashlib.sha256(web_manifest).hexdigest() != web_lock['manifestSha256']:
     raise RuntimeError('Web helper manifest changed; review its source/build before updating the lock')
+web_sources = {'WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'PhoneWebHost.cs', 'WebUpload.cs'}
+if set(web_lock['sourceSha256']) != web_sources:
+    raise RuntimeError('Unexpected reviewed web source inventory')
 for name, expected in web_lock['sourceSha256'].items():
-    if name not in ('WebPolicy.cs', 'WebWire.cs', 'WebInput.cs', 'PhoneWebHost.cs') or hashlib.sha256((root / 'tools/phone-web' / name).read_bytes()).hexdigest() != expected:
+    if hashlib.sha256((root / 'tools/phone-web' / name).read_bytes()).hexdigest() != expected:
         raise RuntimeError('Reviewed web helper source changed: ' + name)
 web_names = {'PulsePhoneWeb.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll',
              'WebView2Loader.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt'}
@@ -74,6 +77,26 @@ for name, detail in sorted(web_lock['files'].items()):
     if len(data) != detail['size'] or hashlib.sha256(data).hexdigest() != detail['sha256']:
         raise RuntimeError('Reviewed web helper dependency changed: ' + name)
     add('assets/pulse/web/' + name, data, 'reviewed source-built web helper + pinned official WebView2 SDK')
+
+# The local clip encoder uses only Windows' inbox Media Foundation APIs.
+video_lock = json.loads((root / 'vendor/phone-video-lock.json').read_bytes())
+video_dir = root / '.work/phone540/video-build'
+video_manifest = (video_dir / 'manifest.json').read_bytes()
+if hashlib.sha256(video_manifest).hexdigest() != video_lock['manifestSha256']:
+    raise RuntimeError('Reviewed video helper manifest changed')
+video_sources = {'MfNative.cs', 'VideoMedia.cs', 'VideoHost.cs', 'GameAudio.cs', 'AudioMux.cs'}
+if set(video_lock['sourceSha256']) != video_sources:
+    raise RuntimeError('Unexpected video source inventory')
+for name, expected in video_lock['sourceSha256'].items():
+    if hashlib.sha256((root / 'tools/phone-video' / name).read_bytes()).hexdigest() != expected:
+        raise RuntimeError('Reviewed video source changed: ' + name)
+video_exe = (video_dir / 'PulsePhoneVideo.exe').read_bytes()
+if len(video_exe) != video_lock['file']['size'] or hashlib.sha256(video_exe).hexdigest() != video_lock['file']['sha256']:
+    raise RuntimeError('Reviewed video encoder changed')
+if json.loads(video_manifest) != dict(schema=1, protocol=1, file='PulsePhoneVideo.exe', **video_lock['file']):
+    raise RuntimeError('Video manifest and source lock disagree')
+add('assets/pulse/video/manifest.json', video_manifest, 'reviewed first-party video helper manifest')
+add('assets/pulse/video/PulsePhoneVideo.exe', video_exe, 'reviewed first-party source-built Media Foundation encoder')
 
 # Only the pinned third-party world-generation dependency is embedded.
 # Its menus, entrypoints, executors and renderer are not loaded.

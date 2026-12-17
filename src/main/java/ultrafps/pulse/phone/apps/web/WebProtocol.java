@@ -14,6 +14,7 @@ public final class WebProtocol {
     public static final int WIDTH=560,HEIGHT=936,MAX_FRAME=4*1024*1024,MAX_COMMAND=4096;
     public record Frame(BufferedImage image,String state,String code){}
     private WebProtocol(){}
+    public static String uploadTicket(String state,String code){return "ready".equals(state)&&code!=null&&code.matches("upload-[0-9a-f]{32}")?code.substring(7):"";}
     public static Frame read(DataInputStream input)throws IOException {
         int size=input.readInt();if(size<2||size>MAX_FRAME)throw new IOException("Browser frame length");
         byte[] packet=input.readNBytes(size);if(packet.length!=size)throw new EOFException("Incomplete browser frame");
@@ -26,5 +27,5 @@ public final class WebProtocol {
     public static void write(DataOutputStream out,JsonObject command)throws IOException {
         byte[] bytes=command.toString().getBytes(StandardCharsets.UTF_8);if(bytes.length<1||bytes.length>MAX_COMMAND)throw new IOException("Browser command size");out.writeInt(bytes.length);out.write(bytes);out.flush();
     }
-    public static JsonObject command(String name){if(!Set.of("ping","quit","back","reload","route","search","view","mute","text","key","click","wheel").contains(name))throw new IllegalArgumentException("Browser command");JsonObject o=new JsonObject();o.addProperty("cmd",name);return o;}
+    public static JsonObject command(String name){if(!Set.of("ping","quit","back","reload","route","search","view","mute","text","key","click","wheel","upload").contains(name))throw new IllegalArgumentException("Browser command");JsonObject o=new JsonObject();o.addProperty("cmd",name);return o;}
 }

@@ -45,6 +45,7 @@ public final class CombatModules {
         AutoHitActions.register();
         ultrafps.pulse.chess.ChessClient.register();
         ultrafps.pulse.phone.PhoneHook.register();
+        ultrafps.pulse.phone.clips.ClipsModule.register();
         ultrafps.pulse.update.UpdatesModule.register();
         UtilityModules.register();
     }

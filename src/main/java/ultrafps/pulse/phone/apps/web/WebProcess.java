@@ -17,6 +17,8 @@ public final class WebProcess implements AutoCloseable {
     private volatile boolean closed;
     private volatile BufferedImage image;
     private volatile String state="loading",code="starting-browser";
+    private volatile String uploadTicket="";
+    private String consumedUpload="";
     private volatile long lastOutput=System.currentTimeMillis(),sequence;
     private final Thread reader,writer;
     public static boolean disabled(){return Boolean.getBoolean("pulse.web.disabled");}
@@ -36,6 +38,13 @@ public final class WebProcess implements AutoCloseable {
     public long sequence(){return sequence;}
     public String state(){return state;}
     public String code(){return code;}
+    public String uploadTicket(){return uploadTicket;}
+    synchronized void acceptStatus(String nextState,String nextCode){
+        if(closed){uploadTicket="";return;}
+        state=nextState;code=nextCode;String ticket=WebProtocol.uploadTicket(nextState,nextCode);
+        if(!ticket.isEmpty()){if(!ticket.equals(consumedUpload))uploadTicket=ticket;}
+        else if("error".equals(nextState)||Set.of("upload-selected","upload-canceled","upload-expired","upload-invalid-video").contains(nextCode))uploadTicket="";
+    }
     public boolean alive(){return !closed&&process.isAlive();}
     public void send(JsonObject command){if(!closed)commands.offer(command.deepCopy());}
     public void click(int x,int y){JsonObject o=WebProtocol.command("click");o.addProperty("x",Math.clamp(x,0,WebProtocol.WIDTH-1));o.addProperty("y",Math.clamp(y,0,WebProtocol.HEIGHT-1));send(o);}
@@ -45,12 +54,20 @@ public final class WebProcess implements AutoCloseable {
     public void route(String route){JsonObject o=WebProtocol.command("route");o.addProperty("route",route);send(o);}
     public void view(String view){if(view==null||!Set.of("phone","full").contains(view))throw new IllegalArgumentException("Browser view");JsonObject o=WebProtocol.command("view");o.addProperty("text",view);send(o);}
     public void search(String text){if(text==null)return;String query=text.strip();if(query.isEmpty()||query.length()>96||query.codePoints().anyMatch(c->Character.isISOControl(c)||c>=0xd800&&c<=0xdfff))return;JsonObject o=WebProtocol.command("search");o.addProperty("text",query);send(o);}
+    /** Only the native owned-Clips picker calls this after an explicit selection. */
+    public synchronized boolean upload(String ticket,String path){
+        if(closed||ticket==null||!ticket.matches("[0-9a-f]{32}")||!ticket.equals(uploadTicket)||path==null||path.length()>768||path.codePoints().anyMatch(c->Character.isISOControl(c)||c>=0xd800&&c<=0xdfff))return false;
+        if(!path.isEmpty())try{Path file=Path.of(path);String name=file.getFileName().toString();if(!path.matches("[A-Za-z]:[\\\\/].*")||!file.isAbsolute()||!name.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.mp4"))return false;}catch(RuntimeException invalid){return false;}
+        JsonObject value=WebProtocol.command("upload");value.addProperty("ticket",ticket);value.addProperty("path",path);
+        if(value.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>WebProtocol.MAX_COMMAND||!commands.offer(value))return false;
+        consumedUpload=ticket;uploadTicket="";return true;
+    }
     public void mute(boolean mute){JsonObject o=WebProtocol.command("mute");o.addProperty("value",mute);send(o);}
     public void reload(){send(WebProtocol.command("reload"));}
     public void back(){send(WebProtocol.command("back"));}
     private void read(){
-        try(var input=new DataInputStream(new BufferedInputStream(process.getInputStream()))){while(!closed){var frame=WebProtocol.read(input);lastOutput=System.currentTimeMillis();if(frame.image()!=null){image=frame.image();sequence++;}else{state=frame.state();code=frame.code();}}}
-        catch(IOException|RuntimeException problem){if(!closed){if(!state.equals("error")&&!state.equals("blocked"))code="browser-closed";state="error";}}
+        try(var input=new DataInputStream(new BufferedInputStream(process.getInputStream()))){while(!closed){var frame=WebProtocol.read(input);lastOutput=System.currentTimeMillis();if(frame.image()!=null){image=frame.image();sequence++;}else acceptStatus(frame.state(),frame.code());}}
+        catch(IOException|RuntimeException problem){if(!closed){if(!state.equals("error")&&!state.equals("blocked"))code="browser-closed";state="error";uploadTicket="";}}
     }
     private void write(){
         try(var output=new DataOutputStream(new BufferedOutputStream(process.getOutputStream()))){long ping=0;while(!closed&&process.isAlive()){
@@ -59,7 +76,7 @@ public final class WebProcess implements AutoCloseable {
         finally{if(!closed)close();}
     }
     @Override public synchronized void close(){
-        if(closed)return;closed=true;
+        if(closed)return;closed=true;uploadTicket="";
         var descendants=process.descendants().toList();
         // Closing stdin is the helper's shutdown signal. Keep reader active until it exits.
         try{process.getOutputStream().close();}catch(IOException ignored){}

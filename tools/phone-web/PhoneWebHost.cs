@@ -16,6 +16,7 @@ namespace Pulse.PhoneWeb {
     internal sealed class PhoneWebHost:Form {
         private readonly string app,profile;
         private bool fullWebsite;private string desktopUserAgent;
+        private readonly WebUpload upload=new WebUpload();private long documentEpoch,lastGesture=-1;
         private readonly int lifetime;
         private readonly WebView2 web=new WebView2();
         private readonly Queue<WebCommand> commands=new Queue<WebCommand>();
@@ -71,13 +72,14 @@ namespace Pulse.PhoneWeb {
                 core.ScreenCaptureStarting+=delegate(object sender,CoreWebView2ScreenCaptureStartingEventArgs e){e.Cancel=true;e.Handled=true;Status("blocked","screen-capture-disabled");};
                 core.PermissionRequested+=delegate(object sender,CoreWebView2PermissionRequestedEventArgs e){e.State=WebPolicy.AllowPermission(app,core.Source,e.Uri,(int)e.PermissionKind)?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;e.SavesInProfile=false;};
                 core.DownloadStarting+=delegate(object sender,CoreWebView2DownloadStartingEventArgs e){e.Cancel=true;Status("blocked","downloads-disabled");};
-                core.NewWindowRequested+=delegate(object sender,CoreWebView2NewWindowRequestedEventArgs e){e.Handled=true;Status("blocked","external-window-disabled");};
+                core.NewWindowRequested+=NewWindowRequested;
                 core.LaunchingExternalUriScheme+=delegate(object sender,CoreWebView2LaunchingExternalUriSchemeEventArgs e){e.Cancel=true;};
                 core.ClientCertificateRequested+=delegate(object sender,CoreWebView2ClientCertificateRequestedEventArgs e){e.Cancel=true;};
                 core.BasicAuthenticationRequested+=delegate(object sender,CoreWebView2BasicAuthenticationRequestedEventArgs e){e.Cancel=true;};
                 core.ServerCertificateErrorDetected+=delegate(object sender,CoreWebView2ServerCertificateErrorDetectedEventArgs e){e.Action=CoreWebView2ServerCertificateErrorAction.Cancel;Status("blocked","certificate-rejected");};
                 core.SaveAsUIShowing+=delegate(object sender,CoreWebView2SaveAsUIShowingEventArgs e){e.SuppressDefaultDialog=true;e.Cancel=true;};
-                core.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){if(!WebPolicy.TopLevel(app,e.Uri)){e.Cancel=true;Status("blocked","official-pages-only");}else Status("loading",PageCode());};
+                core.SourceChanged+=delegate{InvalidateUpload();};
+                core.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){InvalidateUpload();if(!WebPolicy.TopLevel(app,e.Uri)){e.Cancel=true;Status("blocked","official-pages-only");}else Status("loading",PageCode());};
                 core.FrameNavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){if(e.Uri!="about:blank"&&!WebPolicy.PublicHttps(e.Uri)&&!(e.Uri.StartsWith("blob:https://",StringComparison.Ordinal)&&WebPolicy.TopLevel(app,e.Uri.Substring(5))))e.Cancel=true;};
                 core.NavigationCompleted+=async delegate(object sender,CoreWebView2NavigationCompletedEventArgs e){if(closing||stopped)return;if(!e.IsSuccess){if(NavigationCanceled(e.IsSuccess,e.WebErrorStatus))return;Fatal("site-load-failed");return;}Status("ready",PageCode());captureBudget.RequestRefresh(captureClock.ElapsedMilliseconds);if(app=="tiktok")await SyncTikTokAudio();await StartStream();};
                 core.ProcessFailed+=delegate{Status("error","browser-process-stopped");RequestClose();};
@@ -145,8 +147,39 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
             await core.CallDevToolsProtocolMethodAsync("Emulation.setUserAgentOverride",new JavaScriptSerializer{MaxJsonLength=4096,RecursionLimit=8}.Serialize(arguments));
             await core.CallDevToolsProtocolMethodAsync("Emulation.setTouchEmulationEnabled","{\"enabled\":false}");
         }
+        private void InvalidateUpload(){documentEpoch++;lastGesture=-1;if(upload.Pending){upload.Clear();Status("ready","upload-canceled");}}
+        private async void NewWindowRequested(object sender,CoreWebView2NewWindowRequestedEventArgs e){
+            e.Handled=true;long now=captureClock.ElapsedMilliseconds;bool recent=lastGesture>=0&&now>=lastGesture&&now-lastGesture<=500;lastGesture=-1;
+            try{string frame=e.OriginalSourceFrameInfo==null?null:e.OriginalSourceFrameInfo.Source;
+                if(!recent||!WebPolicy.AllowPopup(app,web.CoreWebView2.Source,frame,e.Uri,e.IsUserInitiated)){Status("blocked","external-window-disabled");return;}
+                string target=e.Uri;await Task.Yield();if(closing||stopped)return;await SetTikTokView("full",false);web.CoreWebView2.Navigate(target);
+            }catch{Status("blocked","external-window-disabled");}
+        }
+        private async Task ClearFileInput(int node){try{if(node>0&&web.CoreWebView2!=null)await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new Dictionary<string,object>{{"files",new string[0]},{"backendNodeId",node}}));}catch{}}
+        private async Task<bool> EligibleInput(int node,string frame){
+            var core=web.CoreWebView2;string tree=await core.CallDevToolsProtocolMethodAsync("Page.getFrameTree","{}");if(!WebUpload.OfficialFrame(tree,frame))return false;
+            string description=await core.CallDevToolsProtocolMethodAsync("DOM.describeNode",json.Serialize(new Dictionary<string,object>{{"backendNodeId",node},{"depth",0}}));return WebUpload.VideoInput(description,node);
+        }
         private async void FileChooser(object sender,CoreWebView2DevToolsProtocolEventReceivedEventArgs e){
-            try{var data=json.DeserializeObject(e.ParameterObjectAsJson) as Dictionary<string,object>;object raw;if(data!=null&&data.TryGetValue("backendNodeId",out raw)&&raw is int&&(int)raw>0)await web.CoreWebView2.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles","{\"files\":[],\"backendNodeId\":"+(int)raw+"}");Status("blocked","file-uploads-disabled");}catch{Status("blocked","file-uploads-disabled");}
+            int node=0;bool accepted=false;
+            try{string frame;WebUpload.Chooser(e.ParameterObjectAsJson,out node,out frame);long epoch=documentEpoch,now=captureClock.ElapsedMilliseconds;string document=web.CoreWebView2.Source;
+                if(closing||stopped||app!="tiktok"||upload.Pending||!WebPolicy.UploadPage(app,document)||!WebUpload.RecentGesture(now,lastGesture))throw new InvalidDataException("Manual uploader selection required");lastGesture=-1;
+                if(!await EligibleInput(node,frame)||epoch!=documentEpoch||document!=web.CoreWebView2.Source)throw new InvalidDataException("Upload document changed");
+                string ticket=upload.Issue(node,frame,document,epoch,captureClock.ElapsedMilliseconds);Status("ready","upload-"+ticket);accepted=true;
+            }catch{Status("blocked","upload-selection-unavailable");}
+            if(!accepted)await ClearFileInput(node);
+        }
+        private async Task SelectUpload(WebCommand command){
+            var core=web.CoreWebView2;var request=upload.Take(command.Ticket,core.Source,documentEpoch,captureClock.ElapsedMilliseconds);
+            if(request==null){Status("blocked","upload-expired");return;}
+            if(command.Text.Length==0){await ClearFileInput(request.Node);Status("ready","upload-canceled");return;}
+            bool selected=false;try{if(!await EligibleInput(request.Node,request.Frame)||request.Epoch!=documentEpoch||request.Document!=core.Source)throw new InvalidDataException("Upload document changed");
+                string path;using(var video=WebUpload.OpenVideo(profile,command.Text,out path)){
+                    if(request.Epoch!=documentEpoch||request.Document!=core.Source)throw new InvalidDataException("Upload document changed");
+                    await core.CallDevToolsProtocolMethodAsync("DOM.setFileInputFiles",json.Serialize(new Dictionary<string,object>{{"files",new[]{path}},{"backendNodeId",request.Node}}));
+                }selected=true;
+            }catch{}
+            if(selected)Status("ready","upload-selected");else{await ClearFileInput(request.Node);Status("blocked","upload-invalid-video");}
         }
         private async void Resource(object sender,CoreWebView2WebResourceRequestedEventArgs e){
             var deferral=e.GetDeferral();
@@ -163,6 +196,7 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         }
         private async void Tick(object sender,EventArgs e){
             if(stopped)return;if(DateTime.UtcNow.Ticks-Interlocked.Read(ref lastInput)>TimeSpan.FromSeconds(12).Ticks||lifetime>0&&(DateTime.UtcNow-started).TotalSeconds>lifetime){RequestClose();return;}
+            if(upload.Expire(captureClock.ElapsedMilliseconds))Status("ready","upload-expired");
             Heartbeat();
             if(stream.TimedOut(captureClock.ElapsedMilliseconds)){Fatal("screencast-timeout");return;}
             if(closing||!ready||busy)return;busy=true;
@@ -180,10 +214,12 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         }
         private async Task HandleCommand(WebCommand command){
             var core=web.CoreWebView2;
+            if(command.Name=="click"||command.Name=="key"&&command.Text=="ENTER")lastGesture=captureClock.ElapsedMilliseconds;
             switch(command.Name){
                 case "back":if(core.CanGoBack)core.GoBack();break;
                 case "reload":core.Reload();break;
-                case "route":core.Navigate(WebPolicy.Route(app,command.Text));break;
+                case "route":{string target=WebPolicy.Route(app,command.Text);if(command.Text=="upload")await SetTikTokView("full",false);core.Navigate(target);break;}
+                case "upload":await SelectUpload(command);break;
                 case "view":await SetTikTokView(command.Text,true);break;
                 case "search":{string target=WebPolicy.Search(app,command.Text);await SetTikTokView("full",false);Status("loading",PageCode());core.Navigate(target);break;}
                 case "mute":core.IsMuted=command.Value;audible=!command.Value;if(app=="tiktok")await SyncTikTokAudio();break;
@@ -195,7 +231,7 @@ new MutationObserver(queue).observe(document,{childList:true,subtree:true});
         private void Heartbeat(){lock(outputLock){long now=captureClock.ElapsedMilliseconds;if(!WebStreamState.HeartbeatDue(now,lastStatus))return;byte[] value=Encoding.UTF8.GetBytes("{\"state\":\""+lastState+"\",\"code\":\""+lastCode+"\"}");lastStatus=now;while(statuses.Count>=12)statuses.Dequeue();statuses.Enqueue(value);Monitor.PulseAll(outputLock);}}
         private void UnsubscribeStream(){if(streamEvents!=null){try{streamEvents.DevToolsProtocolEventReceived-=ScreencastFrame;}catch{}streamEvents=null;}}
         private async void RequestClose(){
-            if(closing)return;closing=true;ready=false;stream.Close(false);UnsubscribeStream();
+            if(closing)return;InvalidateUpload();closing=true;ready=false;stream.Close(false);UnsubscribeStream();
             lock(acknowledgments){acknowledgments.Clear();}
             try{if(web.CoreWebView2!=null){Task stop=web.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.stopScreencast","{}");Task stopObserver=stop.ContinueWith(t=>{var ignored=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);await Task.WhenAny(stop,Task.Delay(300));}}catch{}
             try{await Task.Delay(50);Close();}catch{}

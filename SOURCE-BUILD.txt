@@ -10,12 +10,17 @@ Pulse is rebuilt from source; no old Pulse bytecode is used by compilation or pa
 Third-party binaries retain their original licenses and are not independently rewritten.
 For phone web apps, obtain official Microsoft.Web.WebView2 SDK1.0.4402.50 from its
 NuGet package and extract it to vendor/webview2/sdk. tools/phone-web/build.ps1 checks
-the three required Microsoft DLL hashes and compiles only the four listed production
+the three required Microsoft DLL hashes and compiles only the five listed production
 C# source files with Windows' .NET Framework compiler. Run its policy/input/protocol
-checks separately. Helper output belongs in .work/phone539/web-build (never a profile).
+checks separately. Helper output belongs in .work/phone540/web-build-final (never a profile).
 The legacy C# compiler may produce a different MVID/timestamp on another machine:
 after reviewing that rebuild, update vendor/phone-web-lock.json to its manifest hash,
-per-file hashes and the four source hashes. package_mod.py rejects an unreviewed change.
+per-file hashes and the five source hashes. package_mod.py rejects an unreviewed change.
+Build tools/phone-video/build-helper.ps1 with -OutputDirectory .work/phone540/video-build
+for the separate inbox-Media-Foundation clip encoder. Review its five C# sources and
+update vendor/phone-video-lock.json to the resulting source, binary and manifest pins.
+The video manifest has exactly schema, protocol, file, sha256 and size. No downloaded
+encoder, microphone capture, desktop capture, publisher key or browser profile is used.
 The client verifies every embedded file when extracting it and never downloads a helper.
 Only source, pins and license notices belong in this source ZIP: browser profiles,
 cookies, compiled test fixtures, cache and private publisher keys are excluded.

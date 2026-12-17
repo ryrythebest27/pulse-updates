@@ -6,7 +6,7 @@ using System.Web.Script.Serialization;
 
 namespace Pulse.PhoneWeb {
     internal sealed class WebCommand {
-        internal string Name,Text;
+        internal string Name,Text,Ticket;
         internal int X,Y,Delta;
         internal bool Value;
         internal static WebCommand Parse(byte[] bytes) {
@@ -29,9 +29,10 @@ namespace Pulse.PhoneWeb {
                 case "wheel":Keys(fields,"cmd","x","y","delta");command.X=Integer(fields,"x",0,WebPolicy.Width-1);command.Y=Integer(fields,"y",0,WebPolicy.Height-1);command.Delta=Integer(fields,"delta",-936,936);break;
                 case "text":Keys(fields,"cmd","text");command.Text=String(fields,"text",256);foreach(char c in command.Text)if(c<32||c==127)throw new InvalidDataException("Control text");break;
                 case "view":Keys(fields,"cmd","text");command.Text=String(fields,"text",5);WebPolicy.ViewZoom("tiktok",command.Text);break;
+                case "upload":Keys(fields,"cmd","ticket","path");SearchEscapes(text);command.Ticket=String(fields,"ticket",32);if(!WebUpload.Ticket(command.Ticket))throw new InvalidDataException("Upload ticket");command.Text=String(fields,"path",768);foreach(char c in command.Text)if(char.IsControl(c))throw new InvalidDataException("Upload path text");break;
                 case "search":Keys(fields,"cmd","text");SearchEscapes(text);command.Text=String(fields,"text",96);WebPolicy.Search("tiktok",command.Text);break;
                 case "key":Keys(fields,"cmd","key");command.Text=String(fields,"key",16);if(!new HashSet<string>{"ENTER","TAB","ESCAPE","BACKSPACE","DELETE","LEFT","RIGHT","UP","DOWN","HOME","END","PAGEUP","PAGEDOWN","SELECTALL"}.Contains(command.Text))throw new InvalidDataException("Unsupported key");break;
-                case "route":Keys(fields,"cmd","route");command.Text=String(fields,"route",16);if(command.Text!="home"&&command.Text!="party")throw new InvalidDataException("Unsupported route");break;
+                case "route":Keys(fields,"cmd","route");command.Text=String(fields,"route",16);if(command.Text!="home"&&command.Text!="party"&&command.Text!="upload")throw new InvalidDataException("Unsupported route");break;
                 case "mute":Keys(fields,"cmd","value");if(!(fields["value"] is bool))throw new InvalidDataException("Mute boolean");command.Value=(bool)fields["value"];break;
                 default:throw new InvalidDataException("Unsupported command");
             }return command;
