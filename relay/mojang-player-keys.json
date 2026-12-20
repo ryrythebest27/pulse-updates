@@ -1,8 +1,8 @@
 {
   "schema": 2,
   "source": "https://api.minecraftservices.com/publickeys",
-  "observedAt": 1797664675898,
-  "notAfter": 1798269475898,
+  "observedAt": 1797751386406,
+  "notAfter": 1798356186406,
   "registrySha256": "1e205211a07c4826d6631d428bab21f2321ebcb5fa6e520f77b174aefb0d8dba",
   "playerCertificateKeys": [
     {
